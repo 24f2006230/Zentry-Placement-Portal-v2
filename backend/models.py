@@ -1,0 +1,106 @@
+import datetime
+from config import db
+
+# Models for the Portal
+class user(db.Model):
+    __tablename__ = 'user'
+    id = db.Column(db.Integer, primary_key=True, autoincrement=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    password_hash = db.Column(db.String(128), nullable=False)
+    role = db.Column(db.String(20), nullable=False)  # 'student', 'company', 'admin'
+
+class admin(db.Model):
+    __tablename__ = 'admin'
+    id = db.Column(db.Integer,db.ForeignKey('user.id'), primary_key=True, autoincrement=True)
+
+class students(db.Model):
+    __tablename__ = 'students'
+    id = db.Column(db.Integer, db.ForeignKey('user.id'), primary_key=True)
+    fname = db.Column(db.String(100), nullable=False)
+    lname= db.Column(db.String(100), nullable=False)
+    contact = db.Column(db.String(12), unique=True, nullable=False)
+    dob = db.Column(db.Date, nullable=False)
+    email = db.Column(db.String(100), unique=True, nullable=False)
+    cv_filename = db.Column(db.String(200), nullable=True)
+    skills = db.Column(db.String(200), nullable=True)
+    experience = db.Column(db.String(200), nullable=True)
+    education = db.Column(db.String(200), nullable=True)
+    blacklisted=db.Column(db.String(20),nullable=False,default='no')
+
+
+class companies(db.Model):
+    __tablename__ = 'companies'
+    id = db.Column(db.Integer, db.ForeignKey('user.id'),primary_key=True, nullable=False)
+    name=db.Column(db.String(100),nullable=False)
+    contact=db.Column(db.String(12),unique=True,nullable=False)
+    website=db.Column(db.String(120),unique=True,nullable=False)
+    hr_name=db.Column(db.String(100),nullable=False)
+    industry=db.Column(db.String(100),nullable=False)
+    approval_status=db.Column(db.String(20),nullable=False,default='pending')
+    blacklisted=db.Column(db.String(20),nullable=False,default='no')
+    job_posting_status=db.Column(db.String(20),nullable=False,default='active')
+
+    
+class applications(db.Model):
+    __tablename__ = 'applications'
+    id = db.Column(db.Integer, primary_key=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
+    company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=False)
+    status = db.Column(db.String(20), nullable=False, default='Pending')
+    date= db.Column(db.Date, nullable=False)
+    drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=False)
+    job_title=db.Column(db.String(100),nullable=False)
+
+    student = db.relationship('students', backref=db.backref('applications', cascade="all, delete-orphan"))
+    company = db.relationship('companies', backref=db.backref('applications', cascade="all, delete-orphan"))
+    drive = db.relationship('drives', backref=db.backref('applications', cascade="all, delete-orphan"))
+ 
+class drives(db.Model):
+    __tablename__ = 'drives'
+    id = db.Column(db.Integer, primary_key=True)
+    company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=False)
+    title = db.Column(db.String(100), nullable=False)
+    start_date = db.Column(db.Date, nullable=False)
+    deadline = db.Column(db.Date, nullable=False)
+    position_id = db.Column(db.Integer, db.ForeignKey('positions.id'), nullable=False)
+    status_of_drive = db.Column(db.String(20), nullable=False, default='upcoming')
+    eligibility_criteria = db.Column(db.String(200), nullable=False)
+    description = db.Column(db.String(200), nullable=False)
+    salary_range = db.Column(db.String(50), nullable=False)
+    experience= db.Column(db.String(50), nullable=False)
+    skills= db.Column(db.String(200), nullable=False)
+    approval_status=db.Column(db.String(20) , nullable=False , default='pending')
+
+    position = db.relationship('positions', backref=db.backref('drives', cascade="all, delete-orphan"))
+    company = db.relationship('companies', backref=db.backref('drives', cascade="all, delete-orphan"))
+
+
+class positions(db.Model):
+    __tablename__ = 'positions'
+    id = db.Column(db.Integer, primary_key=True)
+    title = db.Column(db.String(100), nullable=False, unique=True)
+    description = db.Column(db.Text, nullable=False)
+
+class notification(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    reminder_id= db.Column(db.Integer, db.ForeignKey('reminder.id'), nullable=True)
+    message = db.Column(db.String(255), nullable=False) 
+    is_read = db.Column(db.Boolean, default=False)
+    date_created = db.Column(db.DateTime, default=lambda: datetime.datetime.now(datetime.timezone.utc))
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=True)
+    drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=True)
+    company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=True)
+
+    drive = db.relationship('drives', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
+    student = db.relationship('students', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
+    company = db.relationship('companies', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
+
+class reminder(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=True)
+    student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=True)
+    company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=True)
+
+    drive = db.relationship('drives', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
+    student = db.relationship('students', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
+    company = db.relationship('companies', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
