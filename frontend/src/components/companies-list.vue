@@ -1,4 +1,5 @@
 <script setup>
+
 defineProps({
   companies: {
     type: Array,
@@ -36,13 +37,13 @@ defineProps({
     <button 
       type="button"
       @click="$emit('respond-company', { id: company.company_id, action: 'approve',subject:'company' })" 
-      class="btn btn-sm btn-outline-success">
+      class="btn btn-outline-success">
       Approve
     </button>
     <button 
       type="button"
       @click="$emit('respond-company', { id: company.company_id, action: 'reject',subject:'company'})" 
-      class="btn btn-sm btn-outline-danger">
+      class="btn btn-outline-danger">
       Reject
     </button>
   </div>
@@ -57,3 +58,14 @@ defineProps({
                     </div>
 </div>
 </template>
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+</style>

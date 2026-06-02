@@ -31,6 +31,7 @@
 import { ref } from 'vue';
 import { useRouter } from 'vue-router'; 
 import { useAuthStore } from '@/stores/auth';
+import { toast } from 'vue3-toastify';
 
 const authStore = useAuthStore();
 const validPassword = () => {
@@ -66,7 +67,8 @@ async function login(){
   const user={
   username: username.value,
   password: password.value
-}  
+}
+authStore.startLoading();
 try{
   const response = await fetch('http://127.0.0.1:5000/login', {
     method: 'POST',
@@ -79,7 +81,7 @@ try{
     
     if (response.ok) {
       const data = await response.json();
-      console.log('Login successful:', data);
+      toast.success('Login successful!');
       authStore.setUser(data.access_token, data.role , data.approval_status);
       if (data.role === 'admin') {
         router.push('/admin-dashboard');
@@ -96,7 +98,7 @@ try{
     console.error('Network error reaching backend:', error);
     alert('Could not connect to the server.');
   }
-
+authStore.stopLoading();
 }};
 
 </script>

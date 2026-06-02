@@ -1,7 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
 import { useAuthStore } from '@/stores/auth';
-
+import {toast} from 'vue3-toastify';
 
 
 const router = createRouter({
@@ -29,33 +29,93 @@ const router = createRouter({
     {
       path: '/admin-dashboard',
       name: 'admin-dashboard',
-      component: () => import('../views/AdminDashboard.vue')
+      component: () => import('../views/AdminDashboard.vue'),
+      children:[
+         {
+          path: 'company/:id',
+          name: 'admin-company-profile',
+          component: () => import('../views/CompanyProfile.vue')
+        },
+        {
+          path: 'student/:id',
+          name: 'admin-student-profile',
+          component: () => import('../views/StudentProfile.vue')
+        },
+        {
+          path: 'search',
+          name: 'admin-search',
+          component: () => import('../components/AdminSearch.vue')
+        },
+        {
+          path: 'drive/:id',
+          name: 'admin-drive-info',
+          component: () => import('../views/DriveInfo.vue')
+        },
+        {
+          path: 'view/students',
+          component: () => import('../views/StudentList.vue')
+        },
+        {
+          path: 'view/companies',
+          component: () => import('../views/CompaniesList.vue')
+        },
+        {
+          path: 'view/applications',
+          component: () => import('../views/ApplicationsList.vue')
+        },
+        {
+          path: 'view/drives',
+          component: () => import('../views/DrivesList.vue'),
+          children:[
+            {
+              path: ':id',
+              component: () => import('../views/DriveInfo.vue')
+            }
+          ]
+        }
+      ]
     },
     {
       path: '/company-dashboard',
       name: 'company-dashboard',
       component: () => import('../views/CompanyDashboard.vue'),
-      redirect:'/company-dashboard/active',
+      redirect:'/company-dashboard/',
       children :[
       { path: '',
       component:() => import('../views/CompanyHome.vue'),
+      redirect:'/company-dashboard/active',
       children: [
-         {
+      {
       path: 'upcoming',
       component: () => import('../components/CompanyUpcomingDrives.vue')
-    },{
+      },
+      {
       path: 'active',
-      component: () => import('../components/CompanyActiveDrives.vue')
-    },
-  {
+      component: () => import('../components/CompanyActiveDrives.vue'),
+      },
+      {
+          path: 'drive/:id',
+          name: 'drive-info',
+          props: true,
+          component: () => import('../views/DriveInfo.vue')
+      },
+      {
+          path: 'drive/:id/edit',
+          name: 'drive-edit',
+          props: true,
+          component: () => import('../views/EditDrive.vue')
+      },
+      {
       path: 'create-drive',
-      component: () => import('../components/CompanyCreateDrive.vue')
-    }]},
+      component: () => import('../views/CreateDrive.vue')
+      }
+    ]
+  },
    {
       path: 'profile',
       name: 'company-profile',
       component: () => import('../views/CompanyProfile.vue')
-    },]
+    }]
     },
     {
       path: '/company-pending',
@@ -90,40 +150,34 @@ router.beforeEach((to, from) => {
   }
 
   if (to.path === '/admin-dashboard' && authStore.userRole !== 'admin') {
-    alert('You are not authorized to access this page');
+    toast.error('You are not authorized to access this page');
     return '/login';
   }
- // 💡 FIX: Nest the status checks INSIDE the company-dashboard path check
-  if (to.path === '/company-dashboard') {
+  if (to.path.startsWith('/company-dashboard')) {
     if (authStore.userRole !== 'company') {
-      alert('You are not authorized to access this page');
+      toast.error('You are not authorized to access this page');
       return '/login';
     }
-    
-    // Move the checks inside here so they only run for this path!
-    if (authStore.approval_status === 'pending') {
-      alert('Your company account is still pending approval. Please wait for admin approval.');
+    else if (authStore.approval_status === 'pending') {
+      toast.error('Please wait for admin approval.');
       return '/company-pending';
     }
-    
-    if (authStore.approval_status === 'rejected') {
-      alert('Your company account has been rejected. Please contact support for more information.');
+    else if (authStore.approval_status === 'rejected') {
+      toast.error('Your company account has been rejected.');
       return '/company-rejected';
     }
-  } // <-- This curly brace now safely closes everything for /company-dashboard
-
-  // Now, lock down the landing pages so people can't view them unless they belong there
+  }
   if (to.path === '/company-pending' && (authStore.userRole !== 'company' || authStore.approval_status !== 'pending')) {
-    alert('You are not authorized to access this page');
+    toast.error('You are not authorized to access this page');
     return '/login';
   }
 
   if (to.path === '/company-rejected' && (authStore.userRole !== 'company' || authStore.approval_status !== 'rejected')) {
-    alert('You are not authorized to access this page');
+    toast.error('You are not authorized to access this page');
     return '/login';
   }
   if (to.path === '/dashboard' && authStore.userRole !== 'student') {
-    alert('You are not authorized to access this page');
+    toast.error('You are not authorized to access this page');
     return '/login';
   }
 

@@ -1,14 +1,32 @@
 <script setup>
-import { useRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
+import { useRouter ,useRoute } from 'vue-router';
+import { useAuthStore , useCountStore } from '@/stores/auth';
 import CompaniesList from '@/components/companies-list.vue';
 import DrivesList from '@/components/drives-list.vue';
 import { ref, onMounted } from 'vue';
+import { toast } from 'vue3-toastify'
 
 const authStore = useAuthStore();
+const countStore = useCountStore();
 const router = useRouter();
+const route =useRoute();
 const companies = ref([]);
 const drives = ref([]);
+const searchQuery = ref('');
+
+
+const backurls=['/admin-dashboard/view/companies','/admin-dashboard/view/drives','/admin-dashboard/view/students','/admin-dashboard/view/applications','/admin-dashboard/search'];
+const dashRouteNames = ['admin-dashboard', 'admin-drive-info'];
+
+
+async function handleSearch() {
+  if (searchQuery.value.trim() === '') {
+    toast.error('Please enter a search query.');
+    return;
+  }
+  router.push({ name: 'admin-search', query: { q: searchQuery.value } });
+}
+
 
 async function handleResponse({ id, action, subject }){
 if (subject =='company'){
@@ -22,13 +40,18 @@ if (subject =='company'){
       body: JSON.stringify({ company_id: id, action: action })
     })
     if (response.ok) {
-    loadCompanies();
+    router.push('/admin-dashboard');
+    loadPendings('companies');
+    if (action=='reject'){
+      toast.success('Company Rejected')
+    }
+    else if (action=='approve'){ toast.success("Company Approved")}
   } else {
     console.error('Failed to respond to backend');
   };
   } 
   catch (error) {
-    console.error('Error responding to backend', error);
+    toast.error('Error responding to backend', error);
   }
 }
 if (subject === 'drive') {
@@ -36,17 +59,24 @@ if (subject === 'drive') {
       const response = await fetch('http:////127.0.0.1:5000/admin/action ',{
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.auth_token}`
       },
       body: JSON.stringify({ drive_id: id, action: action })
-    });
-  } catch (error) {
-    console.error('Error responding to backend', error);  
-  }
-  if (response.ok) {
-    loadDrives();
-  } else {
+    })
+    if (response.ok) {
+    router.push('/admin-dashboard');
+    loadPendings('drives');
+    if (action=='reject'){
+      toast.success('Drive Rejected')
+    }
+    else if (action=='approve'){ toast.success("Drive Approved")}
+  } 
+  else {
     console.error('Failed to respond to backend');
+  };
+  } catch (error) {
+    toast.error('Error responding to backend', error);  
   }
 };
 }
@@ -98,6 +128,7 @@ function logout() {
 onMounted(() => {
   loadPendings('companies');
   loadPendings('drives');
+  countStore.loadCounts();
 });
 </script>
 
@@ -112,19 +143,97 @@ onMounted(() => {
           <span class="navbar-toggler-icon"></span>
         </button>
         <div class="collapse navbar-collapse" id="navbarNav">
+           <div class="container-fluid light  d-flex align-items-center px-3 py-1">
+    <form class="d-flex" role="search">
+      <input class="form-control me-2" v-model="searchQuery" type="search" placeholder="Search"/>
+      <button class="btn btn-secondary" @click.prevent="handleSearch">Search</button>
+    </form>
+    </div>
           <button class="btn btn-primary ms-auto nav-item" @click="logout">Logout</button>
         </div>
       </div>
     </nav>
-    </div> 
-
-    
-    <Companies-list :companies="companies" :user_role="authStore.role"
-      @respond-company="handleResponse"></Companies-list>
-    
-    <DrivesList :drives="drives" 
-      @respond-drives="handleResponse"></DrivesList>
+    <br>
+    <div v-if="backurls.includes($route.path)" class="container-fluid bg-light px-4 pt-3">
+  <button @click="$router.push('/admin-dashboard')" class="btn btn-outline-dark mb-3">
+    &larr; Back to Dashboard
+  </button>
+  </div>
+    <div v-if="dashRouteNames.includes($route.name)" class="container">
+   <div class="container-fluid bg-light p-4"> <div class="row">
+    <div class="col-12 col-md-6 col-lg-3 mb-3">
+      <div class="card border-dark text-center hover-card h-100">
+        <div class="card-body">
+          <h3 class="card-title">Total Students</h3>
+          <h5 class="card-text">{{ countStore.studentCount }}</h5>
+          <RouterLink class="btn btn-primary" to="/admin-dashboard/view/students">View</RouterLink>
+        </div>
+      </div>
     </div>
+
+    <div class="col-12 col-md-6 col-lg-3 mb-3">
+      <div class="card border-dark text-center hover-card h-100">
+        <div class="card-body">
+          <h3 class="card-title">Total Companies</h3>
+          <h5 class="card-text">{{ countStore.companyCount }}</h5>
+          <RouterLink class="btn btn-primary" to="/admin-dashboard/view/companies">View</RouterLink>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-6 col-lg-3 mb-3">
+      <div class="card border-dark text-center hover-card h-100">
+        <div class="card-body">
+          <h3 class="card-title">Drives</h3>
+          <h4 class="card-text">{{ countStore.driveCount }}</h4>
+          <RouterLink class="btn btn-primary" to="/admin-dashboard/view/drives">View</RouterLink>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12 col-md-6 col-lg-3 mb-3">
+      <div class="card border-dark text-center hover-card h-100">
+        <div class="card-body">
+          <h3 class="card-title">Applications</h3>
+          <h5 class="card-text">{{ countStore.applicationsCount }}</h5>
+          <RouterLink class="btn btn-primary" to="/admin-dashboard/view/applications">View</RouterLink>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<CompaniesList :companies="companies" :user_role="authStore.role"
+      @respond-company="handleResponse"></CompaniesList>
+    
+    <DrivesList :drives="drives">
+    <template #actions="{drive}">
+      <div class="d-flex gap-2 m-0">
+      <RouterLink class="btn btn-primary" :to="`/admin-dashboard/drive/${drive.id}`">Info</RouterLink>
+      <button 
+      type="button"
+      @click="handleResponse({id:drive.id,action:'approve',subject:'drive'})" 
+      class="btn btn-outline-success">
+      Approve
+    </button>
+    <button 
+      type="button"
+      @click="handleResponse({ id: drive.id, action: 'reject',subject:'drive'})" 
+      class="btn btn-outline-danger">
+      Reject
+    </button>
+    </div>
+</template>
+</DrivesList>
+</div>
+  <RouterView v-slot="{ Component,route }">
+    <transition name="fade" mode="out-in">
+      <component :is="Component" :key="route.path"/>
+    </transition>
+  </RouterView>
+  </div>
+  </div>
 </template>
 <style scoped>
 .nav-link {
@@ -148,6 +257,14 @@ onMounted(() => {
 }
 .nav-link {
   color: whitesmoke;
+}
+.hover-card {
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.hover-card:hover {
+  transform: translateY(-5px);
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.15);
 }
 
 </style>

@@ -7,6 +7,16 @@ export const useAuthStore = defineStore('auth', () => {
   const approval_status = ref(localStorage.getItem('approval_status') || null)
   const isAuthenticated = computed(() => auth_token.value!=null)
 
+  const loading = ref(false)
+
+  function startLoading() {
+    loading.value = true
+  }
+
+  function stopLoading() {
+    loading.value = false
+  }
+
   function setUser(token ,role, status) {
     auth_token.value = token
     userRole.value = role
@@ -30,12 +40,12 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
 
-  return { auth_token, userRole, isAuthenticated, setUser, clearUser , approval_status }
+  return { auth_token, userRole, isAuthenticated, setUser, clearUser , approval_status ,startLoading,stopLoading ,loading}
 })
 
 export const useCompanyStore = defineStore('company', () => {
   const companyDetails = ref(null)
-  async function setCompanyDetails(auth_token) {
+  async function setCompanyDetails(auth_token , username) {
     companyDetails.value = null
     try {
       const response = await fetch('http://127.0.0.1:5000/company/details', {
@@ -53,17 +63,19 @@ export const useCompanyStore = defineStore('company', () => {
       console.error('Error fetching company details:', error)
     }
   }
-  return { companyDetails, setCompanyDetails }
+  function clearCompanyDetails(){
+    companyDetails.value = null; 
+  }
+  return { companyDetails, setCompanyDetails,clearCompanyDetails }
 })
 
 export const useDriveStore = defineStore('drive', () => {
   const drives = ref([]);
   const authStore = useAuthStore();
 
-  async function loadDrivesByStatus(status) {
+  async function loadDrivesByStatus(status,company_id) {
     try {
-      // Direct hit to your updated dynamic flask endpoint
-      const response = await fetch(`http://127.0.0.1:5000/drives/${status}`, {
+      const response = await fetch(`http://127.0.0.1:5000/drives/${status}/${company_id}`, {
         headers: {
           'Authorization': `Bearer ${authStore.auth_token}`
         }
@@ -81,4 +93,33 @@ export const useDriveStore = defineStore('drive', () => {
   }
 
   return { drives, loadDrivesByStatus };
+});
+
+export const useCountStore = defineStore('count', () => {
+  const driveCount = ref('');
+  const companyCount = ref('');
+  const studentCount = ref('');
+  const applicationsCount = ref('');
+  const authStore = useAuthStore();
+  
+  async function loadCounts() {
+    try {
+      const response = await fetch('http://127.0.0.1:5000/counts', {
+        headers: {
+          'Authorization': `Bearer ${authStore.auth_token}`
+        }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        driveCount.value = data.drives;
+        companyCount.value = data.companies;
+        studentCount.value = data.students;
+        applicationsCount.value = data.applications;
+      }
+    } catch (error) {
+      console.error("Error fetching counts:", error);
+    }
+  }
+
+  return { driveCount, companyCount, studentCount, applicationsCount, loadCounts };
 });

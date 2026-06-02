@@ -2,18 +2,22 @@ import datetime
 from config import db
 
 # Models for the Portal
-class user(db.Model):
+class User(db.Model):
     __tablename__ = 'user'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
     username = db.Column(db.String(80), unique=True, nullable=False)
     password_hash = db.Column(db.String(128), nullable=False)
-    role = db.Column(db.String(20), nullable=False)  # 'student', 'company', 'admin'
+    role = db.Column(db.String(20), nullable=False)
 
-class admin(db.Model):
+    student = db.relationship('Students', backref='user', uselist=False)
+    company = db.relationship('Companies', backref='user', uselist=False)
+    admin = db.relationship('Admin', backref='user', uselist=False)
+
+class Admin(db.Model):
     __tablename__ = 'admin'
-    id = db.Column(db.Integer,db.ForeignKey('user.id'), primary_key=True, autoincrement=True)
+    id = db.Column(db.Integer,db.ForeignKey('user.id'), primary_key=True)
 
-class students(db.Model):
+class Students(db.Model):
     __tablename__ = 'students'
     id = db.Column(db.Integer, db.ForeignKey('user.id'), primary_key=True)
     fname = db.Column(db.String(100), nullable=False)
@@ -28,7 +32,7 @@ class students(db.Model):
     blacklisted=db.Column(db.String(20),nullable=False,default='no')
 
 
-class companies(db.Model):
+class Companies(db.Model):
     __tablename__ = 'companies'
     id = db.Column(db.Integer, db.ForeignKey('user.id'),primary_key=True, nullable=False)
     name=db.Column(db.String(100),nullable=False)
@@ -41,7 +45,7 @@ class companies(db.Model):
     job_posting_status=db.Column(db.String(20),nullable=False,default='active')
 
     
-class applications(db.Model):
+class Applications(db.Model):
     __tablename__ = 'applications'
     id = db.Column(db.Integer, primary_key=True)
     student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
@@ -51,11 +55,11 @@ class applications(db.Model):
     drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=False)
     job_title=db.Column(db.String(100),nullable=False)
 
-    student = db.relationship('students', backref=db.backref('applications', cascade="all, delete-orphan"))
-    company = db.relationship('companies', backref=db.backref('applications', cascade="all, delete-orphan"))
-    drive = db.relationship('drives', backref=db.backref('applications', cascade="all, delete-orphan"))
+    student = db.relationship('Students', backref=db.backref('applications', cascade="all, delete-orphan"))
+    company = db.relationship('Companies', backref=db.backref('applications', cascade="all, delete-orphan"))
+    drive = db.relationship('Drives', backref=db.backref('applications', cascade="all, delete-orphan"))
  
-class drives(db.Model):
+class Drives(db.Model):
     __tablename__ = 'drives'
     id = db.Column(db.Integer, primary_key=True)
     company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=False)
@@ -71,17 +75,17 @@ class drives(db.Model):
     skills= db.Column(db.String(200), nullable=False)
     approval_status=db.Column(db.String(20) , nullable=False , default='pending')
 
-    position = db.relationship('positions', backref=db.backref('drives', cascade="all, delete-orphan"))
-    company = db.relationship('companies', backref=db.backref('drives', cascade="all, delete-orphan"))
+    position = db.relationship('Positions', backref=db.backref('drives', cascade="all, delete-orphan"))
+    company = db.relationship('Companies', backref=db.backref('drives', cascade="all, delete-orphan"))
 
 
-class positions(db.Model):
+class Positions(db.Model):
     __tablename__ = 'positions'
     id = db.Column(db.Integer, primary_key=True)
     title = db.Column(db.String(100), nullable=False, unique=True)
     description = db.Column(db.Text, nullable=False)
 
-class notification(db.Model):
+class Notification(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     reminder_id= db.Column(db.Integer, db.ForeignKey('reminder.id'), nullable=True)
     message = db.Column(db.String(255), nullable=False) 
@@ -91,16 +95,16 @@ class notification(db.Model):
     drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=True)
     company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=True)
 
-    drive = db.relationship('drives', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
-    student = db.relationship('students', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
-    company = db.relationship('companies', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
+    drive = db.relationship('Drives', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
+    student = db.relationship('Students', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
+    company = db.relationship('Companies', backref=db.backref('notifications', cascade="all, delete-orphan"), lazy=True)
 
-class reminder(db.Model):
+class Reminder(db.Model):
     id = db.Column(db.Integer, primary_key=True)
     drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=True)
     student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=True)
     company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=True)
 
-    drive = db.relationship('drives', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
-    student = db.relationship('students', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
-    company = db.relationship('companies', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
+    drive = db.relationship('Drives', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
+    student = db.relationship('Students', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
+    company = db.relationship('Companies', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)

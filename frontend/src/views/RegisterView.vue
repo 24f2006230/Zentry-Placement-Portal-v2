@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { useAuthStore } from '@/stores/auth';
+import {toast} from'vue3-toastify';
 
 const router = useRouter();
 const selectedRole = ref('0');
@@ -21,6 +23,7 @@ const successMessage = ref('');
 const emailError = ref('');
 const contactError = ref('');
 const websiteError = ref('');
+const authStore=useAuthStore();
 let validationTimeout = null;
 
 const validPassword = () => {
@@ -90,7 +93,7 @@ async function registerStudent() {
     alert('Please fix the validation errors before submitting.');
     return;
   }
- 
+ authStore.startLoading()
 try{
     const studentUser = {
         username: username.value,
@@ -112,6 +115,7 @@ try{
 
     if (response.ok) {
         router.push({ name: 'login' });
+        toast.success('User registered , You can login')
     } else {
         const errorData = await response.json();
         console.error('Registration failed:', errorData);
@@ -120,6 +124,7 @@ try{
 } catch (error) {
     console.error('Network error reaching backend:', error);
 }
+authStore.stopLoading()
 };
 async function registerCompany() {
   if (!validPassword()) {
@@ -134,7 +139,7 @@ async function registerCompany() {
     alert('Please fix the validation errors before submitting.');
     return;
   }
-  
+   authStore.startLoading()
   try{
     const companyUser = {
         username: username.value,
@@ -155,12 +160,10 @@ async function registerCompany() {
     });
     
     if (response.ok) {
-        successMessage.value = 'Registration successful! Please login to continue.';
-      
+        toast.success('User registered , Try logging in')
       setTimeout(() => {
-        successMessage.value = '';
         router.push('/login');
-      }, 3000);
+      }, 20);
     } else {
         const errorData = await response.json();
         console.error('Registration failed:', errorData);
@@ -169,6 +172,7 @@ async function registerCompany() {
   } catch (error) {
     console.error('Network error reaching backend:', error);
   }
+  authStore.stopLoading()
 };
 </script>
 <template>

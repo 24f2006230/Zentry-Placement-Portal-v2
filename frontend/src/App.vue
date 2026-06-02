@@ -1,9 +1,19 @@
 <script setup>
+import LoadingOverlay from '@/components/LoadingOverlay.vue'
+import { onMounted } from 'vue'
+import { useAuthStore } from '@/stores/auth'
+import { useCompanyStore } from '@/stores/auth'
+
+const authStore = useAuthStore()
+const companyStore = useCompanyStore()
+
+
 </script>
 
 <template>
   <div>
   <div v-if="$route.meta.isPublic" class="app-layout">
+    <LoadingOverlay />
     <nav class="navbar navbar-expand-lg bg-dark" data-bs-theme="dark">
       <div class="container-fluid">
         <RouterLink class="navbar-brand nav-link px-3 py-1" :class="{ 'border border-secondary rounded fw-bold': $route.path === '/' }"to="/" style="font-family: 'Trebuchet MS'" >Zentry</RouterLink>

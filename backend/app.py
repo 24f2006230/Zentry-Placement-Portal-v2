@@ -5,7 +5,7 @@ from flask_restful import Api
 from flask_jwt_extended import JWTManager , current_user
 from config import Config
 from config import db
-from models import admin
+from models import *
 from werkzeug.security import generate_password_hash
 from api import *
 from flask_cors import CORS
@@ -22,27 +22,38 @@ def create_app():
     @jwt.user_lookup_loader
     def user_lookup_callback(_jwt_header, jwt_data):
         identity = jwt_data["sub"]
-        return user.query.filter_by(id=int(identity)).first()
+        return User.query.filter_by(id=int(identity)).first()
     return app ,api
 
 app,api=create_app()
-api.add_resource(Student, '/student/register','/student/<string:username>')
+api.add_resource(Student, '/student/register')
+api.add_resource(Student ,'/student/details',endpoint='student_details')
+api.add_resource(AllList ,'/admin/<string:obj>',endpoint='all_lists')
 api.add_resource(Login, '/login')
-api.add_resource(Company,'/company/details','/company/register')
+api.add_resource(Company,'/company/details',endpoint='company_details')
+api.add_resource(Company ,'/company/register')             
 api.add_resource(Validation, '/validate')
-api.add_resource(Drive,'/drives/<string:status>','/company-dashboard/create-drive')
+api.add_resource(Drive, '/drives/<string:status>/<int:company_id>', endpoint='drives_by_status')
+api.add_resource(Drive, '/drive/<int:drive_id>', endpoint='single_drive')
+api.add_resource(Drive ,'/drive/create-drive' ,'/drive/<int:drive_id>/update','/drive/<int:drive_id>/delete')
 api.add_resource(Action, '/admin/action')
-api.add_resource(Pending, '/admin/pending/<string:obj>')
+api.add_resource(Pending, '/admin/pending/<string:obj>','/company/drive/active')
+api.add_resource(Position,'/positions')
+api.add_resource(Blacklist,'/user/blacklist')
+api.add_resource(Counter,'/counts')
+api.add_resource(Search,'/search')
+api.add_resource(StudentProfile,'/student/profile/<int:student_id>')
+api.add_resource(CompanyProfile,'/company/profile/<int:company_id>')
 
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
-        admin_exists = admin.query.filter_by(id=1).first()
+        admin_exists = Admin.query.filter_by(id=1).first()
         if not admin_exists:
             password_hash = generate_password_hash('admin123')
-            new_user = user(id=1, username='admin', password_hash=password_hash,role='admin')
+            new_user = User(id=1, username='admin', password_hash=password_hash,role='admin')
             db.session.add(new_user)
-            new_admin = admin(id=1)
+            new_admin = Admin(id=1)
             db.session.add(new_admin)
             db.session.commit()
     app.run(debug=True)

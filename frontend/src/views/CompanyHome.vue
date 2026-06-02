@@ -1,7 +1,8 @@
 <script setup>
 import { useCompanyStore } from '@/stores/auth';
+import { useRoute } from 'vue-router';
 const companyStore=useCompanyStore();
-
+const route=useRoute();
 </script>
 <template>
        <div class="container-fluid min-vh-100 bg-light p-4 m-0">
@@ -19,8 +20,15 @@ const companyStore=useCompanyStore();
   <li class="nav-item">
     <RouterLink class="nav-link" active-class="active" to="/company-dashboard/create-drive">Create Drive</RouterLink>
   </li>
+  <li v-if="route.name==='drive-edit'" class="nav-item">
+    <RouterLink class="nav-link" active-class="active">Edit Drive</RouterLink>
+  </li>
+  <li v-if="route.name==='drive-info'" class="nav-item">
+    <RouterLink class="nav-link" active-class="active">Drive Info</RouterLink>
+  </li>
 </ul>
-<div><RouterView v-slot="{ Component }">
+<div>
+  <RouterView v-slot="{ Component }">
     <transition name="fade" mode="out-in">
       <component :is="Component" />
     </transition>
@@ -29,6 +37,14 @@ const companyStore=useCompanyStore();
 </div>
 </template>
 <style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
     .nav-tabs .nav-link {
   color: #495057;
   background: transparent;

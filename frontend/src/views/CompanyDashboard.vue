@@ -3,21 +3,24 @@ import {ref , onMounted} from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/auth';
-import DrivesList from '@/components/drives-list.vue';
-import CompanyHome from '@/views/CompanyHome.vue';
+import {toast} from 'vue3-toastify'
 const authStore = useAuthStore();
 const companyStore = useCompanyStore();
 const router = useRouter();
 
 
-onMounted(() => {
-  companyStore.setCompanyDetails(authStore.auth_token);
+onMounted(async () => {
+  if (!companyStore.companyDetails) {
+    await companyStore.setCompanyDetails(authStore.auth_token); 
+  }
 });
 
 
 function logout(){
   authStore.clearUser();
+  companyStore.clearCompanyDetails();
   router.push('/login');
+  toast.success('Logged out')
 }
 </script>
 <template>
