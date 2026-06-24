@@ -12,8 +12,8 @@ const companyStore = useCompanyStore()
 
 <template>
   <div>
+     <LoadingOverlay />
   <div v-if="$route.meta.isPublic" class="app-layout">
-    <LoadingOverlay />
     <nav class="navbar navbar-expand-lg bg-dark" data-bs-theme="dark">
       <div class="container-fluid">
         <RouterLink class="navbar-brand nav-link px-3 py-1" :class="{ 'border border-secondary rounded fw-bold': $route.path === '/' }"to="/" style="font-family: 'Trebuchet MS'" >Zentry</RouterLink>
@@ -26,7 +26,7 @@ const companyStore = useCompanyStore()
           <ul class="navbar-nav me-auto mb-2 mb-lg-0">
             <li class="nav-item">
   <RouterLink 
-    class="nav-link" 
+    class="nav-link px-3 py-2" 
     :class="{ 'border border-secondary rounded fw-bold': $route.path === '/register' }" 
     to="/register"
   >
@@ -36,7 +36,7 @@ const companyStore = useCompanyStore()
 
 <li class="nav-item">
   <RouterLink 
-    class="nav-link" 
+    class="nav-link px-3 py-2" 
     :class="{ 'border border-secondary rounded fw-bold': $route.path === '/login' }" 
     to="/login"
   >

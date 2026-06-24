@@ -30,6 +30,7 @@ async function handleSearch() {
 
 async function handleResponse({ id, action, subject }){
 if (subject =='company'){
+  authStore.startLoading();
     try {
       const response = await fetch('http://127.0.0.1:5000/admin/action', {
       method: 'POST',
@@ -41,7 +42,8 @@ if (subject =='company'){
     })
     if (response.ok) {
     router.push('/admin-dashboard');
-    loadPendings('companies');
+    await loadPendings('companies');
+    await countStore.loadCounts();
     if (action=='reject'){
       toast.success('Company Rejected')
     }
@@ -53,8 +55,10 @@ if (subject =='company'){
   catch (error) {
     toast.error('Error responding to backend', error);
   }
+  authStore.stopLoading();
 }
 if (subject === 'drive') {
+  authStore.startLoading();
     try {
       const response = await fetch('http:////127.0.0.1:5000/admin/action ',{
       method: 'POST',
@@ -66,7 +70,8 @@ if (subject === 'drive') {
     })
     if (response.ok) {
     router.push('/admin-dashboard');
-    loadPendings('drives');
+    await loadPendings('drives');
+    await countStore.loadCounts();
     if (action=='reject'){
       toast.success('Drive Rejected')
     }
@@ -78,6 +83,7 @@ if (subject === 'drive') {
   } catch (error) {
     toast.error('Error responding to backend', error);  
   }
+  authStore.stopLoading();
 };
 }
 
@@ -125,10 +131,10 @@ function logout() {
   router.push('/');
 }
 
-onMounted(() => {
-  loadPendings('companies');
-  loadPendings('drives');
-  countStore.loadCounts();
+onMounted(async() => {
+  await loadPendings('companies');
+  await loadPendings('drives');
+  await countStore.loadCounts();
 });
 </script>
 
@@ -206,11 +212,10 @@ onMounted(() => {
 
 <CompaniesList :companies="companies" :user_role="authStore.role"
       @respond-company="handleResponse"></CompaniesList>
-    
     <DrivesList :drives="drives">
     <template #actions="{drive}">
       <div class="d-flex gap-2 m-0">
-      <RouterLink class="btn btn-primary" :to="`/admin-dashboard/drive/${drive.id}`">Info</RouterLink>
+      <RouterLink class="btn btn-primary" :to="`/admin-dashboard/drive/${drive.id}`" @click="toast.info('Scroll for details')">Info</RouterLink>
       <button 
       type="button"
       @click="handleResponse({id:drive.id,action:'approve',subject:'drive'})" 

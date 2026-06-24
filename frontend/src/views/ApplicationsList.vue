@@ -25,31 +25,54 @@ onMounted (async () => {
 </script>
 
 <template>
-<div class="container">
-<div class="container-fluid bg-light p-4 m-0">
-    <table class="table table-hover align-middle mb-0">
-            <thead class="table-light">
-                <tr>
-                    <th scope="col">Student Name</th>
-                    <th scope="col">Company Name</th>
-                    <th scope="col">Drive Title</th>
-                    <th scope="col">Job Position</th>
-                    <th scope="col">Status</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr v-for="application in applicationsList">
-                    <td>{{ application.fname }} {{ application.lname }}</td>
-                    <td>{{ application.company_name }}</td>
-                    <td>{{ application.drive_title }}</td>
-                    <td>{{ application.job_title }}</td>
-                    <td><span :class="{'bg-warning': application.status === 'pending','bg-success': application.status === 'accepted','bg-danger':application.status==='rejected'}"">{{ application.status }}</span></td>
-                </tr>
-                </tbody>
-    </table>
+<div class="container mt-4 mb-5">
+  <div class="card border-dark shadow-sm overflow-hidden">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="w-25 ps-4 py-3 text-muted">Student Name</th>
+              <th scope="col" class="py-3 text-muted">Company Name</th>
+              <th scope="col" class="py-3 text-muted">Drive Title</th>
+              <th scope="col" class="py-3 text-muted">Job Position</th>
+              <th scope="col" class="py-3 text-muted">Status</th>
+            </tr>
+          </thead>
+          <tbody class="border-top-0">
+            <tr v-for="application in applicationsList" :key="application.id">
+              <td class="ps-4 fw-semibold text-dark">
+                {{ application.fname }} {{ application.lname }}
+              </td>
+              <td class="text-muted">
+                {{ application.company_name }}
+              </td>
+              <td class="text-muted">
+                {{ application.drive_title }}
+              </td>
+              <td class="text-muted">
+                {{ application.job_title }}
+              </td>
+              <td>
+                <span class="badge rounded-pill px-3 py-2 text-capitalize"
+                      :class="{'bg-secondary': application.status === 'Pending', 'bg-success': application.status === 'Selected', 'bg-danger': application.status === 'Rejected', 'bg-warning': application.status === 'Shortlisted'}">
+                  {{ application.status }}
+                </span>
+              </td>
+            </tr>
+            <tr v-if="!applicationsList || applicationsList.length === 0">
+               <td colspan="5" class="text-center text-muted py-5">
+                   <i class="bi bi-file-earmark-text fs-4 d-block mb-2"></i>
+                   No applications found.
+               </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
+  </div>
 </div>
-    </template>
+</template>
     <style scoped>
 .fade-enter-active,
 .fade-leave-active {

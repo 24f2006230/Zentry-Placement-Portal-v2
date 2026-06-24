@@ -9,11 +9,34 @@ from models import *
 from werkzeug.security import generate_password_hash
 from api import *
 from flask_cors import CORS
+from celery import Celery
+
+def celery_init_app(app):
+    celery = Celery(
+        app.import_name,
+        backend=app.config.get('CELERY_RESULT_BACKEND', 'redis://127.0.0.1:6379/0'),
+        broker=app.config.get('CELERY_BROKER_URL', 'redis://127.0.0.1:6379/0')
+    )
+    celery.conf.update(
+        timezone='Asia/Kolkata',
+        enable_utc=True,
+        broker_connection_retry_on_startup=True
+    )
+
+    class ContextTask(celery.Task):
+        def __call__(self, *args, **kwargs):
+            with app.app_context():
+                return self.run(*args, **kwargs)
+
+    celery.Task = ContextTask
+    celery.set_default()
+    return celery
 
 def create_app():
     app=Flask(__name__)
     app.debug=True
     app.config.from_object(Config)
+    app.extensions["celery"] = celery_init_app(app)
     CORS(app, resources={r"/*": {"origins": "http://localhost:5173"}})
     api = Api(app)
     db.init_app(app)
@@ -33,7 +56,7 @@ api.add_resource(Login, '/login')
 api.add_resource(Company,'/company/details',endpoint='company_details')
 api.add_resource(Company ,'/company/register')             
 api.add_resource(Validation, '/validate')
-api.add_resource(Drive, '/drives/<string:status>/<int:company_id>', endpoint='drives_by_status')
+api.add_resource(Drive, '/drives/<string:status>/<int:company_id>','/drives/<string:status>', endpoint='drives_by_status')
 api.add_resource(Drive, '/drive/<int:drive_id>', endpoint='single_drive')
 api.add_resource(Drive ,'/drive/create-drive' ,'/drive/<int:drive_id>/update','/drive/<int:drive_id>/delete')
 api.add_resource(Action, '/admin/action')
@@ -42,8 +65,13 @@ api.add_resource(Position,'/positions')
 api.add_resource(Blacklist,'/user/blacklist')
 api.add_resource(Counter,'/counts')
 api.add_resource(Search,'/search')
-api.add_resource(StudentProfile,'/student/profile/<int:student_id>')
-api.add_resource(CompanyProfile,'/company/profile/<int:company_id>')
+api.add_resource(StudentProfile,'/student/profile/<int:student_id>','/student/profile/update/<int:student_id>')
+api.add_resource(CompanyProfile,'/company/profile/<int:company_id>' ,'/company/profile/update/<int:company_id>')
+api.add_resource(ApplicationsAPI ,'/applications/<int:app_id>/status','/applications/apply','/applications/student/<int:student_id>','/applications/company/<int:company_id>','/applications/<int:application_id>','/applications/drive/<int:drive_id>')
+api.add_resource(ReminderAPI,'/reminders/set','/reminders/<int:student_id>')
+
+
+
 
 if __name__ == '__main__':
     with app.app_context():

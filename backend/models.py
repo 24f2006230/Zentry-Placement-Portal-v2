@@ -1,4 +1,5 @@
 import datetime
+from datetime import date
 from config import db
 
 # Models for the Portal
@@ -38,6 +39,7 @@ class Companies(db.Model):
     name=db.Column(db.String(100),nullable=False)
     contact=db.Column(db.String(12),unique=True,nullable=False)
     website=db.Column(db.String(120),unique=True,nullable=False)
+    email = db.Column(db.String(100), unique=True, nullable=False)
     hr_name=db.Column(db.String(100),nullable=False)
     industry=db.Column(db.String(100),nullable=False)
     approval_status=db.Column(db.String(20),nullable=False,default='pending')
@@ -51,7 +53,7 @@ class Applications(db.Model):
     student_id = db.Column(db.Integer, db.ForeignKey('students.id'), nullable=False)
     company_id = db.Column(db.Integer, db.ForeignKey('companies.id'), nullable=False)
     status = db.Column(db.String(20), nullable=False, default='Pending')
-    date= db.Column(db.Date, nullable=False)
+    date= db.Column(db.Date, nullable=False,default=date.today)
     drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=False)
     job_title=db.Column(db.String(100),nullable=False)
 

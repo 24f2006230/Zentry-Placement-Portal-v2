@@ -12,6 +12,7 @@ const lname = ref('');
 const contact = ref('');
 const dob = ref('');
 const email = ref('');
+const cemail=ref('');
 const website = ref('');
 const companyName = ref('');
 const industry = ref('');
@@ -19,7 +20,6 @@ const hrname = ref('');
 const password = ref('');
 const passwordError = ref('');
 const usernameError = ref('');
-const successMessage = ref('');
 const emailError = ref('');
 const contactError = ref('');
 const websiteError = ref('');
@@ -60,6 +60,7 @@ function Validation() {
         body: JSON.stringify({
           username: username.value,
           email: email.value,
+          cemail: cemail.value,
           contact: contact.value,
           website: website.value
         })
@@ -146,6 +147,7 @@ async function registerCompany() {
         name: companyName.value,
         hr_name: hrname.value,
         contact: contact.value,
+        cemail: cemail.value,
         website: website.value,
         password: password.value,
         industry: industry.value
@@ -262,7 +264,11 @@ async function registerCompany() {
             <input type="text" class="form-control" v-model="contact" @input="Validation" required>
             <div v-if="contactError" class="text-danger mt-1">{{ contactError }}</div>
         </div>
-        
+        <div class="form-group mb-3">
+            <label for="cemail" class="mb-1">Contact Email:</label>
+            <input type="email" class="form-control" @input="Validation()" v-model="cemail" required>
+            <div v-if="emailError" class="text-danger mt-1">{{ emailError }}</div>
+        </div>
         <div class="form-group mb-3">
             <label for="website" class="mb-1">Website:</label>
             <input type="url" class="form-control" v-model="website" @input="Validation" required>

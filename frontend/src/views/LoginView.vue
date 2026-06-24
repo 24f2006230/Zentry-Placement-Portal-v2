@@ -88,7 +88,7 @@ try{
       } else if (data.role === 'company') {
         router.push('/company-dashboard');
       } else if (data.role === 'student') {
-        router.push('/dashboard');
+        router.push('/student-dashboard');
       }
     } else {
       passwordError.value = 'Invalid username or password.';

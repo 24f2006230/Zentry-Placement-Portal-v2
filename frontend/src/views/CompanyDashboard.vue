@@ -13,6 +13,7 @@ onMounted(async () => {
   if (!companyStore.companyDetails) {
     await companyStore.setCompanyDetails(authStore.auth_token); 
   }
+  console.log("Company Details Data:", companyStore.companyDetails);
 });
 
 
@@ -36,9 +37,10 @@ function logout(){
  <div class="collapse navbar-collapse" id="navbarNav">
   <div class="navbar-nav ms-auto d-flex align-items-end align-items-md-center pt-2 pt-md-0 px-3 px-md-0">
     
-    <RouterLink 
-  to="/company-dashboard/profile" 
-  class="btn btn-outline-light  me-md-2 mb-2 mb-md-0 px-2 py-1.5"
+ <RouterLink
+  v-if="companyStore.companyDetails?.company?.id"
+  :to="`/company-dashboard/profile/${companyStore.companyDetails.company.id}`"
+  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-2 py-1.5"
   active-class="bg-light text-dark fw-medium"
 >
   Profile

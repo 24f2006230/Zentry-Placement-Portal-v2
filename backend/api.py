@@ -1,5 +1,4 @@
-from unittest import result
-
+from tasks import *
 from flask_restful import Resource
 from flask import jsonify , make_response, request
 from models import *
@@ -9,41 +8,68 @@ from datetime import datetime
 import re
 class Validation(Resource):
     def post(self):
-        message = {
-            "usernameError": "",
-            "emailError": "",
-            "contactError": "",
-            "websiteError": ""
-        }
-        
         data = request.get_json()
         username = data.get('username')
         email = data.get('email')
+        cemail = data.get('cemail')
         contact = data.get('contact')
         website = data.get('website')
-        
+        current_company_id = data.get('current_company_id')
+        current_student_id = data.get('current_student_id')
+
+        message = {}
+
         if username:
             if User.query.filter_by(username=username).first():
                 message["usernameError"] = "Username already exists"
             else:
                 message["usernameError"] = "Username available"
-                
+
         if email:
-            if not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$',email):
+            if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', email):
                 message["emailError"] = "Please enter a valid email address"
-            elif Students.query.filter_by(email=email).first():
-                message["emailError"] = "Email already exists"
+            else:
+                student_email_query = Students.query.filter_by(email=email)
+                if current_student_id:
+                    student_email_query = student_email_query.filter(Students.id != current_student_id)
+                
+                if student_email_query.first():
+                    message["emailError"] = "Email already exists"
+        if cemail:
+            if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', cemail):
+                message["emailError"] = "Please enter a valid email address"
+            else:
+                company_email_query = Companies.query.filter_by(email=cemail)
+                if current_company_id:
+                    company_email_query = company_email_query.filter(Companies.id != current_company_id)
+                if company_email_query.first():
+                    message["emailError"] = "Email already exists"
         if contact:
             if not re.match(r'^\d{10}$', contact):
                 message["contactError"] = "Please enter a valid 10-digit contact number"
-            elif Students.query.filter_by(contact=contact).first():
-                message["contactError"] = "Contact number already exists"
-            elif Companies.query.filter_by(contact=contact).first():
-                message["contactError"] = "Contact number already exists"
-        if website:
-            if Companies.query.filter_by(website=website).first():
-                message["websiteError"] = "Website already exists"
+            else:
+                student_contact_query = Students.query.filter_by(contact=contact)
+                if current_student_id:
+                    student_contact_query = student_contact_query.filter(Students.id != current_student_id)
                 
+                if student_contact_query.first():
+                    message["contactError"] = "Contact number already exists"
+                else:
+                    comp_contact_query = Companies.query.filter_by(contact=contact)
+                    if current_company_id:
+                        comp_contact_query = comp_contact_query.filter(Companies.id != current_company_id)
+                    
+                    if comp_contact_query.first():
+                        message["contactError"] = "Contact number already exists"
+
+        if website:
+            comp_website_query = Companies.query.filter_by(website=website)
+            if current_company_id:
+                comp_website_query = comp_website_query.filter(Companies.id != current_company_id)
+            
+            if comp_website_query.first():
+                message["websiteError"] = "Website already exists"
+
         return make_response(jsonify(message), 200)
     
 class Student(Resource):
@@ -144,11 +170,16 @@ class Company(Resource):
         if Companies.query.filter_by(website=website).first():
             return make_response(jsonify({"message": "Website already exists"}), 400)
         hr_name=data.get('hr_name')
+        cemail=data.get('cemail')
+        if not re.match(r'^[^\s@]+@[^\s@]+\.[^\s@]+$',cemail):
+            return make_response(jsonify({"message": "Please enter a valid email address"}), 400)
+        if Companies.query.filter_by(email=cemail).first():
+            return make_response(jsonify({"message": "Email already exists"}), 400)
         try:
             new_user =User(username=username, password_hash=password_hash, role='company')
             db.session.add(new_user)
             db.session.flush() 
-            new_company = Companies(id=new_user.id, name=name, contact=contact, website=website, hr_name=hr_name, industry=industry)
+            new_company = Companies(id=new_user.id, name=name, contact=contact, website=website, hr_name=hr_name,email=cemail, industry=industry)
             db.session.add(new_company)
             db.session.commit()
             return make_response(jsonify({"message": "Company created successfully"}), 201)
@@ -205,13 +236,17 @@ class Drive(Resource):
                     "skills": drive_obj.skills,
                     "job_title": drive_obj.position.title if drive_obj.position else "",
                     "job_description": drive_obj.position.description if drive_obj.position else "",
-                    "salary_range": drive_obj.salary_range
+                    "salary_range": drive_obj.salary_range,
+                    "status_of_drive" : drive_obj.status_of_drive,
                 }
             }, 200
 
         if status in ['upcoming', 'active']:
-            drives_list = Drives.query.filter_by(status_of_drive=status,company_id=company_id).all()
             result = []
+            if company_id is not None:
+                drives_list = Drives.query.filter_by(status_of_drive=status,company_id=company_id).all()
+            else:
+                drives_list = Drives.query.filter_by(status_of_drive=status,approval_status='approved').all()    
             for drive in drives_list:
                 company_obj = Companies.query.filter_by(id=drive.company_id).first()
                 company_name = company_obj.name if company_obj else "Unknown Company"
@@ -261,6 +296,8 @@ class Drive(Resource):
             drive_obj.experience = data.get('experience', drive_obj.experience)
             drive_obj.skills = data.get('skills', drive_obj.skills)
             drive_obj.salary_range = data.get('salary', drive_obj.salary_range)
+            if drive_obj.approval_status!='approved':
+                drive_obj.approval_status = 'pending'
 
             if data.get('start_date'):
                 drive_obj.start_date = datetime.strptime(data.get('start_date'), "%Y-%m-%d").date()
@@ -413,14 +450,21 @@ class Pending(Resource):
         if drive.approval_status=='pending':
             return{"message":"Drive is awaiting Admin approval"},400
         elif drive.approval_status=='rejected':
-            return{"message":"Drive is rejected by Admin , delete and try again"},400
+            return{"message":"Drive is rejected by Admin , edit Drive or delete and try again"},400
         if drive.start_date > today:
             return {"message": "Drive cannot be Activate before its scheduled date"}, 400
         else:
             drive.status_of_drive="active"
+            send_reminder(drive_id)
             db.session.commit()
             return {"message": "Drive activated successfully"}, 200
         
+def send_reminder(drive_id):
+    reminder_students=Reminder.query.filter_by(drive_id=drive_id).all()
+    student_ids=[reminder.student_id for reminder in reminder_students]
+    remind_students.delay(student_ids,drive_id)
+    Reminder.query.filter_by(drive_id=drive_id).delete()
+    db.session.commit()
 
 class Position(Resource):
     @jwt_required()
@@ -490,7 +534,7 @@ class AllList(Resource):
                 })
             return make_response(jsonify({"students": result}), 200)
         elif obj=='companies':
-            companies_list = Companies.query.all()
+            companies_list = Companies.query.filter_by(approval_status='approved').all()
             for company in companies_list:
                 user_obj = User.query.filter_by(id=company.id).first()
                 username = user_obj.username
@@ -506,8 +550,9 @@ class AllList(Resource):
                 })
             return make_response(jsonify({"companies": result}), 200)
         elif obj=='drives':
-            drives_list = Drives.query.all()
+            drives_list = Drives.query.filter_by(approval_status='approved').all()
             for drive in drives_list:
+                appscount=Applications.query.filter_by(drive_id=drive.id).count()
                 result.append({
                     "id": drive.id,
                     "title": drive.title,
@@ -518,6 +563,7 @@ class AllList(Resource):
                     "description": drive.description,
                     "experience": drive.experience,
                     "skills": drive.skills,
+                    "applications":appscount,
                     "job_title": drive.position.title if drive.position else "",
                     "job_description": drive.position.description if drive.position else "",
                     "salary_range": drive.salary_range,
@@ -544,8 +590,8 @@ class Counter(Resource):
         if current_user.role != 'admin':
             return make_response(jsonify({"message": "Unauthorized"}), 403)
         student_count = Students.query.count()
-        company_count = Companies.query.count()
-        drive_count = Drives.query.count()
+        company_count = Companies.query.filter_by(approval_status='approved').count()
+        drive_count = Drives.query.filter_by(approval_status='approved').count()
         application_count = Applications.query.count()
         return make_response(jsonify({
             "students": student_count,
@@ -573,9 +619,9 @@ class Search(Resource):
             (Companies.industry.ilike(f'%{query}%'))
         ).all()
         
-        drives = Drives.query.filter(
-            (Drives.title.ilike(f'%{query}%')) | 
-            (Drives.description.ilike(f'%{query}%')) | 
+        drives = Drives.query.join(Positions).filter(
+            (Drives.title.ilike(f'%{query}%')) |
+            (Positions.title.ilike(f'%{query}%')) |
             (Drives.skills.ilike(f'%{query}%'))
         ).all()
         student_usernames=[User.query.filter_by(id=s.id).first().username for s in students]
@@ -584,7 +630,7 @@ class Search(Resource):
         results = {
             "students": [{"username": username, "id": s.id, "fname": s.fname, "lname": s.lname, "email": s.email,"is_blacklisted": s.blacklisted,"contact":s.contact} for s in students for username in student_usernames if User.query.filter_by(id=s.id).first().username == username],
             "companies": [{"username": username, "id": c.id, "name": c.name, "website": c.website,"is_blacklisted": c.blacklisted,"contact":c.contact ,"industry": c.industry} for c in companies for username in company_usernames if User.query.filter_by(id=c.id).first().username == username],
-            "drives": [{"id": d.id, "title": d.title, "description": d.description} for d in drives]
+            "drives": [{"id": d.id, "title": d.title, "description": d.description ,"job_title": d.position.title ,"start_date": d.start_date.strftime('%Y-%m-%d'),"deadline": d.deadline.strftime('%Y-%m-%d'),'status_of_drive':d.status_of_drive} for d in drives]
         }
         
         return make_response(jsonify(results), 200)
@@ -613,6 +659,39 @@ class StudentProfile(Resource):
         
         return make_response(jsonify(result), 200)
     
+    @jwt_required()
+    def put(self, student_id):
+        student = Students.query.filter_by(id=student_id).first()
+        if not student:
+            return make_response(jsonify({"message": "Student not found"}), 404)
+        data = request.get_json()
+        student.fname = data.get('fname', student.fname)
+        student.lname = data.get('lname', student.lname)
+        student.email = data.get('email', student.email)
+        student.contact = data.get('contact', student.contact)
+        student.skills = data.get('skills', student.skills)
+        student.experience = data.get('experience', student.experience)
+        student.education = data.get('education', student.education)
+        if data.get('dob'):
+            try:
+                student.dob = datetime.strptime(data.get('dob'), "%Y-%m-%d").date()
+            except ValueError:
+                return make_response(jsonify({"message": "Invalid date format. Expected YYYY-MM-DD"}), 400)
+        db.session.commit()
+        return make_response(jsonify({"message": "Student profile updated successfully"}), 200)
+    
+    @jwt_required()
+    def delete(self, student_id):
+        student = Students.query.filter_by(id=student_id).first()
+        user = User.query.filter_by(id=student_id).first()
+        if not student or not user:
+            return make_response(jsonify({"message": "Student not found"}), 404)
+        db.session.delete(student)
+        db.session.delete(user)
+        db.session.commit()
+        return make_response(jsonify({"message": "Student profile deleted successfully"}), 200)
+    
+    
 class CompanyProfile(Resource):
     @jwt_required()
     def get(self, company_id):
@@ -625,6 +704,7 @@ class CompanyProfile(Resource):
             "id": company.id,
             "name": company.name,
             "contact": company.contact,
+            "email":company.email,
             "website": company.website,
             "hr_name": company.hr_name,
             "industry": company.industry,
@@ -635,3 +715,178 @@ class CompanyProfile(Resource):
         }
         
         return make_response(jsonify(result), 200)
+    def put(self, company_id):
+        company = Companies.query.filter_by(id=company_id).first()
+        if not company:
+            return make_response(jsonify({"message": "Company not found"}), 404)
+        data = request.get_json()
+        company.name = data.get('name', company.name)
+        company.contact = data.get('contact', company.contact)
+        company.website = data.get('website', company.website)
+        company.hr_name = data.get('hr_name', company.hr_name)
+        company.email=data.get('email',company.email)
+        company.industry = data.get('industry', company.industry)
+        company.job_posting_status = data.get('job_posting_status', company.job_posting_status)
+        db.session.commit()
+        return make_response(jsonify({"message": "Company profile updated successfully"}), 200)
+    
+    def delete(self, company_id):
+        company = Companies.query.filter_by(id=company_id).first()
+        user = User.query.filter_by(id=company_id).first()
+        if not company or not user:
+            return make_response(jsonify({"message": "Company not found"}), 404)
+        db.session.delete(company)
+        db.session.delete(user)
+        db.session.commit()
+        return make_response(jsonify({"message": "Company profile deleted successfully"}), 200)
+    
+def send_notification(status,app_id,feedback):
+    application=Applications.query.filter_by(id=app_id).first()
+    send_status_update_email.delay(
+        student_email=application.student.email,
+        student_name=f"{application.student.fname} {application.student.lname}",
+        company_name=application.drive.company.name,
+        job_title=application.drive.position.title,
+        new_status=status,
+        feedback=feedback
+    )
+class ApplicationsAPI(Resource):
+    def get(self, student_id=None, company_id=None, application_id=None, drive_id=None):
+        query = Applications.query
+        if application_id:
+            app = query.filter_by(id=application_id).first()
+            return {"apps": app}, 200
+        
+        if student_id:
+            query = query.filter_by(student_id=student_id)
+        if company_id:
+            query = query.filter_by(company_id=company_id)
+        if drive_id:
+            query = query.filter_by(drive_id=drive_id)
+        apps = query.all()
+        result = []
+        for app in apps:
+            result.append({
+            "id": app.id,
+            "student_fname": app.student.fname,
+            "student_lname": app.student.lname,
+            "student_contact": app.student.contact,
+            "student_email": app.student.email,
+            "student_dob": app.student.dob.strftime('%Y-%m-%d') if app.student.dob else None,
+            "student_education": app.student.education,
+            "student_skills": app.student.skills,
+            "student_experience": app.student.experience,
+            "company_name": app.company.name,
+            "status": app.status,
+            "date": app.date.strftime('%Y-%m-%d'),
+            "drive_id": app.drive_id,
+            "drive_title": app.drive.title,
+            "job_title": app.job_title
+        })
+        
+        return {"apps": result}, 200
+    
+    def post(self):
+        data=request.get_json()
+        student_id=data.get('student_id')
+        drive_id=data.get('drive_id')
+
+        if not student_id or not drive_id:
+            return {"message": "Missing credentials"}, 400
+
+        drive = Drives.query.get(drive_id)
+        
+        if not drive:
+            return {"message": "Drive not found"}, 404
+
+        existing_application = Applications.query.filter_by(student_id=student_id, drive_id=drive_id).first()
+        
+        if existing_application:
+            return {"message": "Student has already applied to this drive"}, 400
+
+        new_application = Applications(
+            student_id=student_id,
+            drive_id=drive_id,
+            company_id=drive.company_id,
+            job_title=drive.position.title
+        )
+        try:
+            db.session.add(new_application)
+            db.session.commit()
+            return {"message": "Application submitted successfully"}, 201
+        except Exception as e:
+            db.session.rollback()
+            return {"message": "Error occurred while saving the application"}, 500
+        
+    def put(self, app_id):
+        data = request.get_json()
+        status = data.get('status')
+        feedback=data.get('feedback')
+
+        if not status:
+            return {"message": "No status provided"}, 400
+        application = Applications.query.get(app_id)
+        if not application:
+            return {"message": "Application not found"}, 404
+        try:
+            application.status = status
+            db.session.commit()
+            send_notification(status,app_id,feedback)
+            return {"message": f"Successfully updated status to {status}"}, 200
+        except Exception as e:
+            db.session.rollback()
+            print("\n--- REAL ERROR START ---")
+            import traceback
+            traceback.print_exc()
+            print("--- REAL ERROR END ---\n")
+            return {"message": "An error occurred while updating the application"}, 500
+
+
+
+class ReminderAPI(Resource):
+    def get(self, student_id=None):
+        result = []
+        if student_id:
+            reminders = Reminder.query.filter_by(student_id=student_id).all()
+            for reminder in reminders:
+                result.append({
+                    "id": reminder.id,
+                    "drive_id": reminder.drive_id,
+                    "student_id": reminder.student_id,
+                    "company_id": reminder.company_id
+                })
+        return {'reminders': result}, 200
+
+
+    def post(self):
+        data=request.get_json()
+        student_id = data.get('student_id')
+        drive_id = data.get('drive_id')
+        if not student_id or not drive_id:
+            return {"message": "Missing student_id or drive_id"}, 400
+        drive = Drives.query.get(drive_id)
+        
+        if not drive:
+            return {"message": "Drive not found"}, 404
+        existing_reminder = Reminder.query.filter_by(student_id=student_id, drive_id=drive_id).first()
+        
+        if existing_reminder:
+            return {"message": "Reminder is already set"}, 400
+        new_reminder = Reminder(
+            student_id=student_id,
+            drive_id=drive_id,
+            company_id=drive.company_id
+        )
+        try:
+            db.session.add(new_reminder)
+            db.session.commit()
+            return {"message": "Reminder set successfully"}, 201
+            
+        except Exception as e:
+            db.session.rollback()
+            print(f"Error setting reminder: {e}")
+            return {"message": "An error occurred while saving the reminder"}, 500
+
+
+        
+

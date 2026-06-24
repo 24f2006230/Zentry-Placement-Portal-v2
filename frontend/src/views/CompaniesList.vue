@@ -94,6 +94,7 @@ onMounted (async () => {
               </tr>
               <tr v-if="!companiesList || companiesList.length === 0">
                 <td colspan="4" class="text-center text-muted py-5">
+                  <i class="bi bi-buildings fs-4 d-block mb-2"></i>
                   No companies available.
                 </td>
               </tr>

@@ -1,10 +1,11 @@
 <script setup>
 import { ref, onMounted, computed } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore } from '@/stores/auth.js';
 import { toast } from 'vue3-toastify'
 
 const authStore = useAuthStore();
+
 const route = useRoute();
 const router = useRouter();
 
@@ -59,7 +60,8 @@ onMounted(async () => {
 });
 
 const dateError = computed(() => {
-  if (!start_date.value || !deadline.value) return null
+  if (!isEdit)
+  {if (!start_date.value || !deadline.value) return null
 
   const start = new Date(start_date.value)
   const end = new Date(deadline.value)
@@ -76,7 +78,20 @@ const dateError = computed(() => {
   }
 
   return null
-})
+}if(isEdit){
+  if (!start_date.value || !deadline.value) return null
+
+  const start = new Date(start_date.value)
+  const end = new Date(deadline.value)
+  
+  const now = new Date()
+  now.setHours(0, 0, 0, 0)
+  if (end <= start) {
+    return "Deadline must be strictly after the start date."
+  }
+
+  return null
+}})
 
 const textErrors = computed(() => {
   const hasJobTitle = job_title.value && job_title.value.toString().trim().length > 0;
@@ -265,14 +280,14 @@ async function fetchPositions() {
 
       <div class="col-12 col-md-6">
         <label for="drivedate" class="form-label fw-bold">Start Date</label>
-        <input type="date" class="form-control" v-model="start_date">
+        <input type="date" class="form-control" v-model="start_date" :disabled="isEdit">
       </div>
 
       <div class="col-12 col-md-6">
         <label for="drivedeadline" class="form-label fw-bold">Deadline</label>
         <input type="date" class="form-control" v-model="deadline">
       </div>
-      <p v-if="dateError" style="color: red; font-weight: bold;">
+      <p v-if="dateError && !isEdit" style="color: red; font-weight: bold;">
       {{ dateError }}
     </p>
 
@@ -307,9 +322,13 @@ async function fetchPositions() {
         <button 
           type="button" 
           @click="submitForm" 
-          class="btn btn-dark btn-lg px-4" :disabled="!!dateError || !!textErrors"
-        >
-          {{ isEdit ? 'Save Changes' : 'Create Drive' }}
+          class="btn btn-dark btn-lg px-4" v-if="isEdit" :disabled="!!textErrors"
+        >Save Changes</button>
+        <button 
+          type="button" 
+          @click="submitForm" 
+          class="btn btn-dark btn-lg px-4" v-if="!isEdit" :disabled="!!dateError || !!textErrors"
+        >Create Drive
         </button>
 
         <button 

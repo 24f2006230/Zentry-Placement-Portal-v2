@@ -1,0 +1,184 @@
+<script setup>
+import {ref , onMounted} from 'vue';
+import DrivesList from '@/components/drives-list.vue';
+import { useStudentStore , useDriveStore ,useAuthStore } from '@/stores/auth';
+import { useRoute , useRouter } from 'vue-router';
+import { toast } from 'vue3-toastify';
+const studentStore=useStudentStore();
+const authStore=useAuthStore();
+const activeDrives=ref([]);
+const route=useRoute();
+const router=useRouter();
+const upcomingDrives = ref([]);
+const backurlname=['driveinfo']
+const dashRoute=['student-home']
+
+const loadActiveDrives = async () => {
+  const response = await fetch("http://127.0.0.1:5000/drives/active",{
+    headers:{
+        'Authorization': `Bearer ${authStore.auth_token}`
+    }
+  })
+  if (response.ok) {
+    const data = await response.json();
+    activeDrives.value = data.drives || [];
+  }
+};
+const loadUpcomingDrives = async () => {
+  const response = await fetch("http://127.0.0.1:5000/drives/upcoming",{
+    headers:{
+        'Authorization': `Bearer ${authStore.auth_token}`
+    }
+  })
+  if (response.ok) {
+    const data = await response.json();
+    upcomingDrives.value = data.drives || [];
+  }
+};
+
+
+
+
+onMounted(async() => {
+  await loadActiveDrives();
+  await loadUpcomingDrives();
+  await studentStore.studentsApplications();
+  await studentStore.reminders();
+})
+
+</script>
+<template>
+  <div class="container-fluid bg-light p-4 m-0">
+    <h2 class="text-start fw-light mt-4 mb-4">
+      Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS'">{{ studentStore.studentDetails?.fname }}</span>
+    </h2>
+    <hr>
+    <div v-if="dashRoute.includes($route.name)">
+    <div class="container-fluid mb-5">
+      <h2 class="fs-4 fw-semibold mb-3 text-dark ms-1">Active Drives</h2>
+      <DrivesList :drives="activeDrives">
+        <template #actions="{ drive }">
+          <div class="d-flex align-items-center gap-2 m-0 flex-wrap">
+            <button
+              type="button"
+              @click="router.push(`/student-dashboard/home/drive/${drive.id}`)"
+              class="btn btn-primary"
+            >
+              Info
+            </button>
+            <span v-if="studentStore.hasAppliedToDrive(drive.id)" class="text-success ms-2" title="Applied">
+              <i class="bi bi-check-circle-fill"></i>
+            </span>
+            <span v-else class="text-muted ms-2" title="Not Applied">
+              <i class="bi bi-circle"></i> 
+            </span>
+          </div>
+        </template>
+      </DrivesList>
+    </div>
+<hr>
+    <div class="container-fluid mb-4">
+      <h2 class="fs-4 fw-semibold mb-3 text-dark ms-1">Upcoming Drives</h2>
+      <DrivesList :drives="upcomingDrives">
+        <template #actions="{ drive }">
+          <div class="d-flex align-items-center gap-2 m-0 flex-wrap">
+            <button
+              type="button"
+              @click="router.push(`/student-dashboard/home/drive/${drive.id}`)"
+              class="btn btn-primary"
+            >
+              Info
+            </button>
+            <span v-if="studentStore.reminderActive(drive.id)" class="text-success ms-2" title="Reminder Active">
+              <i class="bi bi-check-circle-fill"></i>
+            </span>
+            <span v-else class="text-muted ms-2" title="No Reminder">
+              <i class="bi bi-circle"></i> 
+            </span>
+          </div>
+        </template>
+      </DrivesList>
+    </div>
+    </div>
+    <div v-if="backurlname.includes($route.name)" class="container-fluid bg-light px-4 pt-3">
+  <button @click="$router.back()" class="btn btn-outline-dark mb-3">
+    &larr; Back
+  </button>
+  </div>
+   <RouterView v-slot="{ Component, route }">
+  <transition name="fade" mode="out-in">
+    <component :is="Component" :key="route.path">
+      <template #actions="{ drive }">
+       <template v-if="drive?.status_of_drive === 'active'">
+    <button 
+      v-if="studentStore.hasAppliedToDrive(drive.id)" 
+      disabled
+      class="btn btn-secondary rounded-pill px-5"
+    >
+      Applied
+    </button>
+    
+    <button 
+      v-else
+      @click="studentStore.applyForDrive(drive.id)"
+      class="btn btn-success rounded-pill px-5"
+    >
+      Apply
+    </button>
+    
+  </template>
+<template v-else-if="drive?.status_of_drive === 'upcoming'">
+  <button 
+  v-if="studentStore.reminderActive(drive.id)" 
+  disabled 
+  class="btn btn-outline-secondary rounded-pill px-5"
+>
+  Reminder Active
+</button>
+ <button 
+ v-else
+    @click="studentStore.setReminder(drive.id)"
+    class="btn btn-outline-primary rounded-pill px-5"
+  >Set Reminder
+  </button>
+</template>
+  
+  
+</template>
+    </component>
+  </transition>
+</RouterView>
+  </div>
+
+ 
+</template>
+<style scoped>
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.25s ease;
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+    .nav-tabs .nav-link {
+  color: #495057;
+  background: transparent;
+  border: 1px solid transparent;
+  font-family: 'Trebuchet MS';
+}
+
+.nav-tabs .nav-link:hover {
+  color: #0d6efd;
+  background-color: #f8f9fa;
+  border-color: #dee2e6 #dee2e6 transparent;
+}
+
+.nav-tabs .nav-link.router-link-active,
+.nav-tabs .nav-link.active {
+  color: #212529 !important;
+  background-color: #ffffff !important;
+  border-color: #dee2e6 #dee2e6 #fff !important;
+  font-weight: 600;
+}
+</style>

@@ -26,6 +26,9 @@ const route=useRoute();
   <li v-if="route.name==='drive-info'" class="nav-item">
     <RouterLink class="nav-link" active-class="active">Drive Info</RouterLink>
   </li>
+  <li v-if="route.name==='drive-applications'" class="nav-item">
+    <RouterLink class="nav-link" active-class="active">Applications</RouterLink>
+  </li>
 </ul>
 <div>
   <RouterView v-slot="{ Component }">

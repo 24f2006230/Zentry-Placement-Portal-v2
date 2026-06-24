@@ -106,13 +106,19 @@ const router = createRouter({
           component: () => import('../views/EditDrive.vue')
       },
       {
+          path: 'drive/:drive_id/applications',
+          name: 'drive-applications',
+          props: true,
+          component: () => import('../components/companyApplications.vue')
+      },
+      {
       path: 'create-drive',
       component: () => import('../views/CreateDrive.vue')
       }
     ]
   },
    {
-      path: 'profile',
+      path: 'profile/:id',
       name: 'company-profile',
       component: () => import('../views/CompanyProfile.vue')
     }]
@@ -128,9 +134,35 @@ const router = createRouter({
       component: () => import('../views/CompanyRejectedView.vue')
     },
     {
-      path: '/dashboard',
+      path: '/student-dashboard',
       name: 'dashboard',
-      component: () => import('../views/StudentDashboard.vue')
+      redirect:'/student-dashboard/home',
+      component: () => import('../views/StudentDashboard.vue'),
+      children:[
+         {
+          path: 'profile/:id',
+          name: 'student-profile',
+          component: () => import('../views/StudentProfile.vue')
+        },
+        {
+          path: 'search',
+          name: 'student-search',
+          component: () => import('../components/StudentSearch.vue')
+        },
+        {
+          path: 'home',
+          name: 'student-home',
+          component: () => import('../views/StudentHome.vue'),
+          children:[
+          {
+          path: 'drive/:id',
+          name: 'driveinfo',
+          props: true,
+          component: () => import('../views/DriveInfo.vue')
+          }
+          ]
+        }]
+
     }
   ]
   })
@@ -146,7 +178,7 @@ router.beforeEach((to, from) => {
   if (to.meta.isPublic && authStore.isAuthenticated && (to.path === '/login' || to.path === '/register')) {
     if (authStore.userRole === 'admin') return '/admin-dashboard';
     if (authStore.userRole === 'company') return '/company-dashboard';
-    return '/dashboard'; 
+    return '/student-dashboard'; 
   }
 
   if (to.path === '/admin-dashboard' && authStore.userRole !== 'admin') {
@@ -176,7 +208,7 @@ router.beforeEach((to, from) => {
     toast.error('You are not authorized to access this page');
     return '/login';
   }
-  if (to.path === '/dashboard' && authStore.userRole !== 'student') {
+  if (to.path === '/student-dashboard' && authStore.userRole !== 'student') {
     toast.error('You are not authorized to access this page');
     return '/login';
   }

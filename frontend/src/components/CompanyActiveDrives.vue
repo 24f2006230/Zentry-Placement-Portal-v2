@@ -50,6 +50,13 @@ watch(
       >
         Edit
       </button>
+      <button
+        type="button"
+        @click="router.push(`/company-dashboard/drive/${drive.id}/applications`)"
+        class="btn btn-dark"
+      >
+        Applications
+      </button>
       </div>
     </template>
     </DrivesList>

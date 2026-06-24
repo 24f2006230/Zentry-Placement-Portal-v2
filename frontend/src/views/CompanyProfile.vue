@@ -5,14 +5,7 @@
         &larr; Go Back
       </button>
     </div>
-
-    <div v-if="loading" class="text-center py-5">
-      <div class="spinner-border text-primary" role="status">
-        <span class="visually-hidden">Loading...</span>
-      </div>
-    </div>
-
-    <div v-else-if="company" class="row">
+    <div v-if="company" class="row">
       <div class="col-12 col-md-4 mb-4">
         <div class="card border-dark shadow-sm h-100">
           <div class="card-body text-center d-flex flex-column align-items-center justify-content-center">
@@ -24,18 +17,22 @@
             <h3 class="card-title mb-1">{{ company.name }}</h3>
             <p class="text-muted mb-3">{{ company.industry }}</p>
             
-            <span :class="['badge rounded-pill px-3 py-2 mb-4', company.blacklisted === 'yes' ? 'bg-danger' : 'bg-success']">
+            <span  v-if="authStore.userRole === 'admin'" :class="['badge rounded-pill px-3 py-2 mb-4', company.blacklisted === 'yes' ? 'bg-danger' : 'bg-success']">
               {{ company.blacklisted === 'yes' ? 'Blacklisted' : 'Active Company' }}
             </span>
 
-            <div class="w-100 d-grid gap-2 mt-auto">
-              <button 
+            <div  class="w-100 d-grid gap-2 mt-auto">
+              <button  v-if="authStore.userRole === 'admin'" class="btn rounded-pill"
                 :class="['btn', company.blacklisted === 'yes' ? 'btn-success' : 'btn-outline-danger']"
                 @click="toggleBlacklist"
               >
                 {{ company.blacklisted === 'yes' ? 'Unblacklist Company' : 'Blacklist Company' }}
               </button>
-              <button class="btn btn-primary" @click="visitWebsite">
+              <button v-if="authStore.userRole === 'company'" type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" @click="resetEditForm" data-bs-target="#editProfileModal">
+      Edit Profile
+    </button>
+              
+              <button v-if="authStore.userRole === 'admin'" class="btn rounded-pill btn-primary" @click="visitWebsite">
                 Visit Website
               </button>
             </div>
@@ -55,11 +52,15 @@
             </div>
             <div class="row mb-3">
               <div class="col-sm-4 text-muted">HR Representative</div>
-              <div class="col-sm-8">{{ company.hr_name }}</div>
+              <div class="col-sm-8">{{ company?.hr_name }}</div>
             </div>
             <div class="row mb-3">
               <div class="col-sm-4 text-muted">Contact Number</div>
-              <div class="col-sm-8">{{ company.contact }}</div>
+              <div class="col-sm-8">{{ company?.contact }}</div>
+            </div>
+            <div class="row mb-3">
+              <div class="col-sm-4 text-muted">Contact Email</div>
+              <div class="col-sm-8">{{ company?.email }}</div>
             </div>
             <div class="row mb-3">
               <div class="col-sm-4 text-muted">Website</div>
@@ -73,7 +74,7 @@
             <div class="row mb-3">
               <div class="col-sm-4 text-muted">Approval Status</div>
               <div class="col-sm-8">
-                <span :class="['badge text-capitalize', company.approval_status === 'pending' ? 'bg-warning text-dark' : (company.approval_status === 'approved' ? 'bg-success' : 'bg-danger')]">
+                <span class="rounded-pill" :class="['badge text-capitalize', company.approval_status === 'pending' ? 'bg-warning text-dark' : (company.approval_status === 'approved' ? 'bg-success' : 'bg-danger')]">
                   {{ company.approval_status }}
                 </span>
               </div>
@@ -90,20 +91,151 @@
     <div v-else class="alert alert-warning text-center">
       Company profile could not be found.
     </div>
+    <div class="modal fade" id="editProfileModal" tabindex="-1" aria-labelledby="editProfileModalLabel" aria-hidden="true">
+      <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-dark shadow-sm">
+          
+          <div class="modal-header border-bottom-0 bg-light py-3">
+            <h5 class="modal-title fw-semibold text-dark" id="editProfileModalLabel">Edit Profile Information</h5>
+          </div>
+
+          <div class="modal-body px-4 py-4">
+            <form @submit.prevent="handleSave">
+              <div class="mb-3">
+                <label for="companyName" class="form-label text-muted small fw-medium mb-1">Username</label>
+                <input type="text" id="companyName" class="form-control" :placeholder="company?.username" disabled>
+                <p class="form-text text-muted">Username cannot be changed.</p>
+              </div>
+              
+              <div class="mb-3">
+                <label for="companyName" class="form-label text-muted small fw-medium mb-1">Company Name</label>
+                <input type="text" id="companyName" class="form-control" v-model="editForm.name" required>
+              </div>
+
+              <div class="row mb-3">
+                <div class="col-md-6">
+                  <label for="hrName" class="form-label text-muted small fw-medium mb-1">HR Representative</label>
+                  <input type="text" id="hrName" class="form-control" v-model="editForm.hr_name" required>
+                </div>
+                <div class="col-md-6 mt-3 mt-md-0">
+                  <label for="contactNumber" class="form-label text-muted small fw-medium mb-1">Contact Number</label>
+                  <input @input="Validation" type="text" id="contactNumber" class="form-control" v-model="editForm.contact" required>
+                  <p v-if="contactError" class="form-text text-danger">{{ contactError }}</p>
+                </div>
+              </div>
+              <div class="mb-3">
+                <label for="industry" class="form-label text-muted small fw-medium mb-1">Contact Email</label>
+                <input type="text" @input="Validation" id="email" class="form-control"  v-model="editForm.email" required>
+                <p v-if="emailError" class="form-text text-danger">{{ emailError }}</p>
+              </div>
+
+              <div class="mb-3">
+                <label for="industry" class="form-label text-muted small fw-medium mb-1">Industry</label>
+                <input type="text" id="industry" class="form-control"  v-model="editForm.industry" required>
+              </div>
+
+              <div class="mb-4">
+                <label for="website" class="form-label text-muted small fw-medium mb-1">Website URL</label>
+                <input @input="Validation" type="text" id="website" class="form-control" v-model="editForm.website" required>
+                <p v-if="websiteError" class="form-text text-danger">{{ websiteError }}</p>
+              </div>
+              <div class="mb-3">
+                <label for="job_posting_status" class="form-label text-muted small fw-medium mb-1">Job Posting Status</label>
+                <select id="job_posting_status" class="form-control"  v-model="editForm.job_posting_status" required>
+                  <option value="">Select Status</option>
+                  <option value="active">Active</option>
+                  <option value="inactive">Inactive</option>
+                </select>
+              </div>
+
+              <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-4">
+                <button type="button" class="btn btn-outline-dark rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4">Save Changes</button>
+                <button @click="handleDelete" class="btn btn-danger rounded-pill px-4">Delete Account</button>
+              </div>
+
+            </form>
+          </div>
+
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
+console.log("1. Script setup started");
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore, useCompanyStore } from '@/stores/auth';
 import { toast } from 'vue3-toastify';
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
+const companyStore = useCompanyStore();
 const company = ref(null);
 const loading = ref(true);
+const contactError = ref('');
+const websiteError = ref('');
+const emailError = ref('');
+let validationTimeout = null;
+
+const editForm = ref({
+  name: '',
+  hr_name: '',
+  contact: '',
+  industry: '',
+  website: '',
+  job_posting_status: '',
+  email:''
+});
+
+const handleSave = async () => {
+  authStore.startLoading();
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/company/profile/update/${route.params.id}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify(editForm.value)
+    });
+    if (response.ok) {
+  toast.success("Profile updated successfully");
+  
+ 
+  const modalElement = document.getElementById('editProfileModal');
+  
+ 
+  const modalInstance = bootstrap.Modal.getInstance(modalElement);
+  if (modalInstance) {
+    modalInstance.hide();
+  }
+  fetchCompanyProfile(); 
+}
+  } catch (error) {
+    console.error("Failed to update profile", error);
+  } finally {
+    authStore.stopLoading();
+  }
+};
+
+const resetEditForm = () => {
+  editForm.value = {
+    name: company.value.name || '',
+    hr_name: company.value.hr_name || '',
+    contact: company.value.contact || '',
+    email: company.value.email || '',
+    industry: company.value.industry || '',
+    website: company.value.website || ''
+  };
+  contactError.value = '';
+  websiteError.value = '';
+  emailError.value = '';
+};
+
 
 function getInitials(name) {
   if (!name) return '?';
@@ -115,7 +247,6 @@ function getInitials(name) {
 }
 
 async function fetchCompanyProfile() {
-  loading.value = true;
   try {
     const companyId = route.params.id; 
     
@@ -125,11 +256,19 @@ async function fetchCompanyProfile() {
       }
     });
 
-    if (response.ok) {
-      company.value = await response.json();
-    } else {
-      toast.error("Failed to load company profile");
-    }
+ if (response.ok) {
+  company.value = await response.json();
+  editForm.value = {
+        name: company.value.name || '',
+        hr_name: company.value.hr_name || '',
+        contact: company.value.contact || '',
+        email: company.value.email || '',
+        industry: company.value.industry || '',
+        website: company.value.website || ''
+      }; 
+} else {
+  toast.error("Failed to load company profile");
+}
   } catch (error) {
     console.error(error);
     toast.error("Network error");
@@ -175,6 +314,70 @@ function visitWebsite() {
   } else {
     toast.info("No website available for this company.");
   }
+}
+
+function Validation() {
+  clearTimeout(validationTimeout)
+  validationTimeout = setTimeout(async () => {
+    if (!editForm.value.contact && !editForm.value.website) return;
+
+    try {
+      const response = await fetch('http://127.0.0.1:5000/validate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          username: '',
+          email: '',
+          contact: editForm.value.contact,
+          website: editForm.value.website,
+          cemail:editForm.value.email,
+          current_company_id: company.value?.id
+        })
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        contactError.value = data.contactError || '';
+        websiteError.value = data.websiteError || '';
+        emailError.value = data.emailError || '';
+      }
+    } catch (error) {
+      console.error("Validation failed:", error);
+    }
+  }, 200);
+};
+
+async function handleDelete() {
+  if (!confirm("Are you sure you want to delete this company account? This action cannot be undone.")) {
+    return;
+  }
+  authStore.startLoading();
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/company/profile/${company.value.id}`, {
+      method: 'DELETE',
+      headers: {
+        'Authorization': `Bearer ${authStore.auth_token}`
+      }
+    });
+    if (response.ok) {
+       toast.success("Company account deleted successfully");
+       const modalElement = document.getElementById('editProfileModal');
+       const modalInstance = bootstrap.Modal.getInstance(modalElement);
+       if (modalInstance) {
+      modalInstance.hide();
+      companyStore.clearCompanyDetails();
+      authStore.clearUser();
+      router.push('/');
+      }
+    } else {
+      toast.error("Failed to delete company account");
+    }
+  } catch (error) {
+    console.error("Error deleting company account:", error);
+    toast.error("An error occurred while deleting the company account");
+  }
+  authStore.stopLoading();
 }
 
 onMounted(() => {

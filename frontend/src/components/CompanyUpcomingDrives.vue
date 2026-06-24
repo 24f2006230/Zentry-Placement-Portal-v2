@@ -13,6 +13,7 @@ const router= useRouter();
 const companyStore=useCompanyStore();
 
 async function setActive(driveId){
+  authStore.startLoading();
   try{
   const response= await fetch('http://127.0.0.1:5000/company/drive/active',{
   method:'POST',
@@ -33,22 +34,18 @@ async function setActive(driveId){
     catch (error) {
     toast.error("Error setting drive as active");
   }
+  authStore.stopLoading();
   }
 
-onMounted(() => {
-  const existingId = companyStore.companyDetails?.company?.id
-  if (existingId) {
-    console.log("ID already exists in store, fetching drives immediately:", existingId)
-    driveStore.loadDrivesByStatus('upcoming', existingId)
-  }
-})
 watch(
-  () => companyStore.companyDetails?.id, 
+  () => companyStore.companyDetails?.company?.id,
   (newId) => {
     if (newId) {
+      console.log("ID exists, fetching drives:", newId)
       driveStore.loadDrivesByStatus('upcoming', newId)
     }
-  }, 
+  },
+  { immediate: true }
 )
 </script>
 

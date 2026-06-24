@@ -1,15 +1,10 @@
 venv
-
 __pycache__/
-
 backend/instance/
 *.sqlite3
 *.db
-
 frontend/node_modules/
 node_modules/
-
-# Logs
 logs
 *.log
 npm-debug.log*
@@ -17,14 +12,11 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 lerna-debug.log*
-
 .DS_Store
 dist
 dist-ssr
 coverage
 *.local
-
-# Editor directories and files
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -33,17 +25,14 @@ coverage
 *.njsproj
 *.sln
 *.sw?
-
 *.tsbuildinfo
-
 .eslintcache
-
-# Cypress
 /cypress/videos/
 /cypress/screenshots/
-
-# Vitest
 __screenshots__/
-
-# Vite
-*.timestamp-*-*.mjs
+*.timestamp-*.*.mjs
+mailhog.exe
+dump.rdb
+.env
+.env.*
+*.env
