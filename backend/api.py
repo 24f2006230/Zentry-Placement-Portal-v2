@@ -1,11 +1,19 @@
 from tasks import *
 from flask_restful import Resource
-from flask import jsonify , make_response, request
+from flask import jsonify , make_response, request,current_app
 from models import *
+from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, jwt_required,  current_user ,get_jwt_identity
 from datetime import datetime
 import re
+import os
+
+ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx'}
+
+def allowed_file(filename):
+    return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
+
 class Validation(Resource):
     def post(self):
         data = request.get_json()
@@ -74,7 +82,7 @@ class Validation(Resource):
 
         return make_response(jsonify(message), 200)
     
-class Student(Resource):
+class StudentAPI(Resource):
     @jwt_required()
     def get(self):
         if current_user.role == 'student':
@@ -99,7 +107,7 @@ class Student(Resource):
 
     
     def post(self):
-        data=request.get_json()
+        data = request.form
         username=data.get('username')
         if User.query.filter_by(username=username).first():
             return make_response(jsonify({"message": "Username already exists"}), 400)
@@ -123,11 +131,20 @@ class Student(Resource):
             return make_response(jsonify({"message": "Please enter a valid email address"}), 400)
         if Students.query.filter_by(email=email).first():
             return make_response(jsonify({"message": "Email already exists"}), 400)
+        filename = None
+        if 'cv' in request.files:
+            file = request.files['cv']
+            if file and file.filename != '':
+                cv_folder = current_app.config['CV_FOLDER']
+                os.makedirs(cv_folder, exist_ok=True)
+                filename = secure_filename(f"student_{username}_{file.filename}")
+                file_path = os.path.join(cv_folder, filename)
+                file.save(file_path)
         try:
             new_user = User(username=username, password_hash=password_hash, role='student')
             db.session.add(new_user)
             db.session.flush() 
-            new_student = Students(id=new_user.id, fname=fname, lname=lname, dob=dob, contact=contact, email=email)
+            new_student = Students(id=new_user.id, fname=fname, lname=lname, dob=dob, contact=contact, email=email,cv_filename=filename)
             db.session.add(new_student)
             db.session.commit()
             return make_response(jsonify({"message": "Student created successfully"}), 201)
@@ -136,7 +153,7 @@ class Student(Resource):
             db.session.rollback()
             return make_response(jsonify({"message": "Registration failed", "error": str(e)}), 400)
         
-class Company(Resource):
+class CompanyAPI(Resource):
     @jwt_required()
     def get(self):
         if current_user.role == 'company':
@@ -659,7 +676,8 @@ class StudentProfile(Resource):
             "experience": student.experience,
             "education": student.education,
             "dob": student.dob.isoformat() if student.dob else None,       
-            "username": username
+            "username": username,
+            "cv_filename":student.cv_filename
         }
         
         return make_response(jsonify(result), 200)
@@ -669,7 +687,7 @@ class StudentProfile(Resource):
         student = Students.query.filter_by(id=student_id).first()
         if not student:
             return make_response(jsonify({"message": "Student not found"}), 404)
-        data = request.get_json()
+        data = request.form
         student.fname = data.get('fname', student.fname)
         student.lname = data.get('lname', student.lname)
         student.email = data.get('email', student.email)
@@ -682,8 +700,22 @@ class StudentProfile(Resource):
                 student.dob = datetime.strptime(data.get('dob'), "%Y-%m-%d").date()
             except ValueError:
                 return make_response(jsonify({"message": "Invalid date format. Expected YYYY-MM-DD"}), 400)
+        if 'cv' in request.files:
+            file = request.files['cv']
+            if file and file.filename != '':
+                cv_folder = current_app.config['CV_FOLDER']
+                os.makedirs(cv_folder, exist_ok=True)
+                filename = secure_filename(f"student_{student.id}_{file.filename}")
+                file_path = os.path.join(cv_folder, filename)
+                if student.cv_filename:
+                    old_file_path = os.path.join(cv_folder, student.cv_filename)
+                    if os.path.exists(old_file_path):
+                        os.remove(old_file_path)
+            
+                file.save(file_path)
+                student.cv_filename = filename
         db.session.commit()
-        return make_response(jsonify({"message": "Student profile updated successfully"}), 200)
+        return make_response(jsonify({"message": "Student profile updated successfully","cv_filename": student.cv_filename}), 200)
     
     @jwt_required()
     def delete(self, student_id):
@@ -791,9 +823,11 @@ class ApplicationsAPI(Resource):
             "date": app.date.strftime('%Y-%m-%d'),
             "drive_id": app.drive_id,
             "drive_title": app.drive.title,
-            "job_title": app.job_title
+            "job_title": app.job_title,
+            "feedback":app.feedback,
+            "cv_filename":app.student.cv_filename,
+            "ol_filename":app.ol_filename
         })
-        
         return {"apps": result}, 200
     
     def post(self):
@@ -829,10 +863,9 @@ class ApplicationsAPI(Resource):
             return {"message": "Error occurred while saving the application"}, 500
         
     def put(self, app_id):
-        data = request.get_json()
+        data = request.form
         status = data.get('status')
         feedback=data.get('feedback')
-
         if not status:
             return {"message": "No status provided"}, 400
         application = Applications.query.get(app_id)
@@ -844,18 +877,22 @@ class ApplicationsAPI(Resource):
                 if interview_obj:
                     interview_obj.status='Completed'
             application.status = status
+            application.feedback=feedback
+            if 'ol' in request.files:
+                file = request.files['ol']
+                if file and file.filename != '':
+                    ol_folder = current_app.config['OFFER_FOLDER']
+                    os.makedirs(ol_folder, exist_ok=True)
+                    filename = secure_filename(f"student_{application.id}_{file.filename}")
+                    file_path = os.path.join(ol_folder, filename)
+                    file.save(file_path)
+                    application.ol_filename = filename
             db.session.commit()
             send_notification(status,app_id,feedback)
             return {"message": f"Successfully updated status to {status}"}, 200
         except Exception as e:
             db.session.rollback()
-            print("\n--- REAL ERROR START ---")
-            import traceback
-            traceback.print_exc()
-            print("--- REAL ERROR END ---\n")
             return {"message": "An error occurred while updating the application"}, 500
-
-
 
 class ReminderAPI(Resource):
     def get(self, student_id=None):
@@ -916,7 +953,8 @@ class Interviews(Resource):
                 'application_id':interview.application_id,
                 'date':interview.date.isoformat(),
                 'status':interview.status,
-                'note':interview.note
+                'note':interview.note,
+                'feedback':interview.feedback
             })
         return {'interviews': result}, 200
     @jwt_required()

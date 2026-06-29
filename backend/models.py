@@ -56,6 +56,9 @@ class Applications(db.Model):
     date= db.Column(db.Date, nullable=False,default=date.today)
     drive_id = db.Column(db.Integer, db.ForeignKey('drives.id'), nullable=False)
     job_title=db.Column(db.String(100),nullable=False)
+    feedback=db.Column(db.Text, nullable=True)
+    ol_filename = db.Column(db.String(200), nullable=True)
+
 
     student = db.relationship('Students', backref=db.backref('applications', cascade="all, delete-orphan"))
     company = db.relationship('Companies', backref=db.backref('applications', cascade="all, delete-orphan"))
