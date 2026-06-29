@@ -46,6 +46,8 @@ export const useAuthStore = defineStore('auth', () => {
 
 export const useCompanyStore = defineStore('company', () => {
   const companyDetails = ref(null)
+  const apps = ref([]);
+
   async function setCompanyDetails(auth_token , username) {
     companyDetails.value = null
     try {
@@ -59,6 +61,7 @@ export const useCompanyStore = defineStore('company', () => {
       if (response.ok) {
         const data = await response.json()
         companyDetails.value = data
+        console.log('Company details set')
       }
     } catch (error) {
       console.error('Error fetching company details:', error)
@@ -76,9 +79,10 @@ export const useCompanyStore = defineStore('company', () => {
         }
       });
       if (response.ok) {
-        const data = await response.json();
-        return data.apps
-      } else {
+    const data = await response.json();
+    apps.value = data?.apps || []; 
+    return apps.value; 
+} else {
         apps.value = [];
       }
     } catch (error) {
@@ -304,3 +308,27 @@ export const useCountStore = defineStore('count', () => {
 
  return { driveCount, companyCount, studentCount, applicationsCount, loadCounts};
 });
+
+export const useApplicatonStore= defineStore('applications', () => {
+  const scheduledInterviews=ref([]);
+  const authStore = useAuthStore();
+  async function loadscheduledInterviews(){
+    try {
+      const response = await fetch('http://127.0.0.1:5000/interview/scheduled', {
+        headers: {
+          'Authorization': `Bearer ${authStore.auth_token}`
+        }
+      });
+      if(response.ok){
+        const data= await response.json()
+        scheduledInterviews.value=data.interviews
+      }else{
+        console.log("error fetching")
+      }}
+      catch (error) {
+      console.error("Error fetching counts:", error);
+    }
+  }
+ return{loadscheduledInterviews,scheduledInterviews}
+}
+)

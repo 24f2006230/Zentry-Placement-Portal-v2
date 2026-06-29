@@ -110,3 +110,15 @@ class Reminder(db.Model):
     drive = db.relationship('Drives', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
     student = db.relationship('Students', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
     company = db.relationship('Companies', backref=db.backref('reminders', cascade="all, delete-orphan"), lazy=True)
+
+class Interview(db.Model):
+    id = db.Column(db.Integer, primary_key=True)
+    application_id = db.Column(db.Integer, db.ForeignKey('applications.id'), nullable=False)
+    round_name = db.Column(db.String(100), nullable=False) 
+    date = db.Column(db.DateTime, nullable=False) 
+    meeting_link = db.Column(db.String(255), nullable=True) 
+    status = db.Column(db.String(20), default='Scheduled') 
+    feedback = db.Column(db.Text, nullable=True)
+    note = db.Column(db.Text, nullable=True) 
+
+    application = db.relationship('Applications', backref=db.backref('interviews', lazy=True))

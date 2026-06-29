@@ -10,6 +10,7 @@ from werkzeug.security import generate_password_hash
 from api import *
 from flask_cors import CORS
 from celery import Celery
+from flask_migrate import Migrate
 
 def celery_init_app(app):
     celery = Celery(
@@ -47,7 +48,8 @@ def create_app():
         identity = jwt_data["sub"]
         return User.query.filter_by(id=int(identity)).first()
     return app ,api
-
+# after defining your app and db...
+migrate = Migrate(app, db)
 app,api=create_app()
 api.add_resource(Student, '/student/register')
 api.add_resource(Student ,'/student/details',endpoint='student_details')
@@ -66,9 +68,10 @@ api.add_resource(Blacklist,'/user/blacklist')
 api.add_resource(Counter,'/counts')
 api.add_resource(Search,'/search')
 api.add_resource(StudentProfile,'/student/profile/<int:student_id>','/student/profile/update/<int:student_id>')
-api.add_resource(CompanyProfile,'/company/profile/<int:company_id>' ,'/company/profile/update/<int:company_id>')
+api.add_resource(CompanyProfile,'/company/profile/<int:company_id>' ,'/company/profile/update/<int:company_id>','/company/profile')
 api.add_resource(ApplicationsAPI ,'/applications/<int:app_id>/status','/applications/apply','/applications/student/<int:student_id>','/applications/company/<int:company_id>','/applications/<int:application_id>','/applications/drive/<int:drive_id>')
 api.add_resource(ReminderAPI,'/reminders/set','/reminders/<int:student_id>')
+api.add_resource(Interviews,'/interview/schedule','/interview/scheduled','/interview/complete')
 
 
 

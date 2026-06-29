@@ -36,6 +36,13 @@ const loadUpcomingDrives = async () => {
   }
 };
 
+const confirmAndApply = (driveId) => {
+  const userAgreed = window.confirm("By applying, you agree to share your profile and resume with the company. Do you wish to proceed?");
+  
+  if (userAgreed) {
+    studentStore.applyForDrive(driveId);
+  }
+};
 
 
 
@@ -120,7 +127,7 @@ onMounted(async() => {
     
     <button 
       v-else
-      @click="studentStore.applyForDrive(drive.id)"
+      @click="confirmAndApply(drive.id)"
       class="btn btn-success rounded-pill px-5"
     >
       Apply

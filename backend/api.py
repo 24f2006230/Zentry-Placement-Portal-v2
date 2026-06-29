@@ -3,7 +3,7 @@ from flask_restful import Resource
 from flask import jsonify , make_response, request
 from models import *
 from werkzeug.security import generate_password_hash, check_password_hash
-from flask_jwt_extended import create_access_token, jwt_required, JWTManager, current_user
+from flask_jwt_extended import create_access_token, jwt_required,  current_user ,get_jwt_identity
 from datetime import datetime
 import re
 class Validation(Resource):
@@ -64,6 +64,8 @@ class Validation(Resource):
 
         if website:
             comp_website_query = Companies.query.filter_by(website=website)
+            if 'wwww.' and '.' not in website:
+                message["websiteError"]="Invalid Website"
             if current_company_id:
                 comp_website_query = comp_website_query.filter(Companies.id != current_company_id)
             
@@ -371,6 +373,7 @@ class Action(Resource):
         company_id = data.get('company_id')
         drive_id = data.get('drive_id')
         action = data.get('action')
+        feedback=data.get('feedback')
         if action not in ['approve', 'reject']:
             return make_response(jsonify({"message": "Invalid action"}), 400)
         try:
@@ -380,6 +383,7 @@ class Action(Resource):
                     return make_response(jsonify({"message": "Company not found"}), 404)
                 company.approval_status = 'approved' if action == 'approve' else 'rejected'
                 db.session.commit()
+                notify_company.delay(company_id,action,feedback)
                 return make_response(jsonify({"message": f"Company {action}d successfully"}), 200)
             elif drive_id:
                 drive = Drives.query.filter_by(id=drive_id).first()
@@ -387,6 +391,7 @@ class Action(Resource):
                     return make_response(jsonify({"message": "Drive not found"}), 404)
                 drive.approval_status = 'approved' if action == 'approve' else 'rejected'
                 db.session.commit()
+                notify_company_for_drive.delay(drive.id,action,feedback)
                 return make_response(jsonify({"message": f"Drive {action}d successfully"}), 200)
             else:
                 return make_response(jsonify({"message": "company_id or drive_id is required"}), 400)
@@ -730,11 +735,15 @@ class CompanyProfile(Resource):
         db.session.commit()
         return make_response(jsonify({"message": "Company profile updated successfully"}), 200)
     
-    def delete(self, company_id):
+    @jwt_required()
+    def delete(self):
+        company_id = get_jwt_identity()
         company = Companies.query.filter_by(id=company_id).first()
         user = User.query.filter_by(id=company_id).first()
+    
         if not company or not user:
             return make_response(jsonify({"message": "Company not found"}), 404)
+        
         db.session.delete(company)
         db.session.delete(user)
         db.session.commit()
@@ -763,6 +772,7 @@ class ApplicationsAPI(Resource):
             query = query.filter_by(company_id=company_id)
         if drive_id:
             query = query.filter_by(drive_id=drive_id)
+            
         apps = query.all()
         result = []
         for app in apps:
@@ -829,6 +839,10 @@ class ApplicationsAPI(Resource):
         if not application:
             return {"message": "Application not found"}, 404
         try:
+            if status=='Selected' or status=='Rejected':
+                interview_obj=Interview.query.filter_by(application_id=application.id,status='Scheduled').first()
+                if interview_obj:
+                    interview_obj.status='Completed'
             application.status = status
             db.session.commit()
             send_notification(status,app_id,feedback)
@@ -889,4 +903,74 @@ class ReminderAPI(Resource):
 
 
         
+
+class Interviews(Resource):
+    @jwt_required()
+    def get(self):
+        result=[]
+        scheduledInterviews=Interview.query.all()
+        for interview in scheduledInterviews:
+            result.append({
+                'id':interview.id,
+                'round_name':interview.round_name,
+                'application_id':interview.application_id,
+                'date':interview.date.isoformat(),
+                'status':interview.status,
+                'note':interview.note
+            })
+        return {'interviews': result}, 200
+    @jwt_required()
+    def post(self):
+        if current_user.role != 'company':
+            return make_response(jsonify({"message": "Unauthorized"}), 403)
+            
+        data = request.get_json()
+        
+        application_id = data.get('application_id')
+        round_name = data.get('round_name')
+        date_str = data.get('date')
+        meeting_link = data.get('meeting_link')
+        note=data.get('note')
+        if not all([application_id, round_name, date_str]):
+            return make_response(jsonify({"message": "Application ID, Round Name, and Date are required"}), 400)
+        try:
+            application = Applications.query.filter_by(id=application_id).first()
+            if not application:
+                return make_response(jsonify({"message": "Student application not found"}), 404)
+            scheduled_date = datetime.strptime(date_str, '%Y-%m-%dT%H:%M')
+            new_interview = Interview(
+                application_id=application_id,
+                round_name=round_name,
+                date=scheduled_date,
+                meeting_link=meeting_link,
+                status='Scheduled',
+                note=note
+            )
+            db.session.add(new_interview)
+            db.session.commit()
+            send_interview_email.delay(application.student_id,application.drive_id,round_name, date_str, meeting_link,note)
+            return make_response(jsonify({"message": "Interview scheduled successfully"}), 201)
+        except ValueError:
+            return make_response(jsonify({"message": "Invalid date format. Expected YYYY-MM-DDTHH:MM."}), 400)
+        except Exception as e:
+            db.session.rollback()
+            return make_response(jsonify({"message": "Failed to schedule interview", "error": str(e)}), 500)
+    
+    @jwt_required()
+    def put(self):
+        data = request.get_json()
+        application_id = data.get('application_id')
+        feedback=data.get('feedback')
+        if not application_id:
+            return make_response(jsonify({"message": "Application IDare required"}), 400)
+        try:
+            interview_obj=Interview.query.filter_by(application_id=application_id,status='Scheduled').first()
+            if interview_obj:
+                interview_obj.status='Completed'
+                interview_obj.feedback=feedback
+                db.session.commit()
+                return make_response(jsonify({"message": "Interview marked completed successfully"}), 200)
+        except Exception as e:
+            db.session.rollback()
+            return make_response(jsonify({"message": "Failed to mark interview as complete", "error": str(e)}), 500)
 

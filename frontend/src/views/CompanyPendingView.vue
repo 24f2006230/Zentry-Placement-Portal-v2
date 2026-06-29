@@ -8,6 +8,7 @@ function logout(){
   authStore.clearUser();
   router.push('/login');
 }
+
 </script>
 <template>
     <div class="container-fluid min-vh-100 bg-light p-4 m-0">
@@ -17,5 +18,6 @@ function logout(){
         <div class="d-flex justify-content-end mb-3">
             <button class="btn btn-outline-secondary" @click="logout">Logout</button>
         </div>
+        
     </div>
 </template>

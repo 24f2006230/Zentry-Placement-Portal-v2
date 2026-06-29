@@ -72,7 +72,6 @@ const dateError = computed(() => {
   if (start < now) {
     return "Start date cannot be in the past."
   }
-  
   if (end <= start) {
     return "Deadline must be strictly after the start date."
   }

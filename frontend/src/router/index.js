@@ -109,7 +109,7 @@ const router = createRouter({
           path: 'drive/:drive_id/applications',
           name: 'drive-applications',
           props: true,
-          component: () => import('../components/companyApplications.vue')
+          component: () => import('../views/companyApplications.vue')
       },
       {
       path: 'create-drive',

@@ -354,7 +354,7 @@ async function handleDelete() {
   }
   authStore.startLoading();
   try {
-    const response = await fetch(`http://127.0.0.1:5000/company/profile/${company.value.id}`, {
+    const response = await fetch('http://127.0.0.1:5000/company/profile', {
       method: 'DELETE',
       headers: {
         'Authorization': `Bearer ${authStore.auth_token}`
