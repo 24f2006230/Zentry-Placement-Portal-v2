@@ -3,7 +3,7 @@ import smtplib
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from celery import shared_task
-from datetime import datetime
+from datetime import datetime,timedelta
 
 @shared_task
 def send_status_update_email(student_email, student_name, company_name, job_title, new_status, feedback):
@@ -169,3 +169,42 @@ def send_interview_email(student_id,drive_id, round_name, date_str, meeting_link
             server.send_message(msg)
     except Exception as e:
             print(f"Failed to send email to {student.email}: {str(e)}")
+
+@shared_task
+def send_interview_reminder_email():
+    tomorrow = datetime.utcnow() + timedelta(days=1)
+    interviews = Interview.query.filter(Interview.date <= tomorrow, Interview.status == 'Scheduled').all()
+    sender_email = "no-reply@zentry.com"
+    for interview in interviews:
+        date_str = interview.date.strftime('%B %d, %Y at %I:%M %p')
+        msg = MIMEMultipart()
+        msg['From'] = sender_email
+        msg['To'] = interview.application.student.email
+        msg['Subject'] = f"Interview Scheduled: {interview.round_name} for {interview.application.drive.position.title}"
+    
+        html_body = f"""
+    <html>
+      <body style="font-family: Arial, sans-serif; color: #333;">
+        <h3>Hello {interview.application.student.fname},</h3>
+        <p>You have an interview scheduled for the <strong>{interview.application.drive.position.title}</strong> position at <strong>{interview.application.company.name}</strong>.</p>
+        
+        <div style="background-color: #f8f9fa; border-left: 4px solid #0d6efd; padding: 15px; margin: 15px 0;">
+          <p style="margin: 0 0 8px 0;"><strong>Round:</strong> {interview.round_name}</p>
+          <p style="margin: 0 0 8px 0;"><strong>Date & Time:</strong> {date_str}</p>
+          <p style="margin: 0;"><strong>Meeting Link:</strong> <a href="{interview.meeting_link}" style="color: #0d6efd; text-decoration: none;">{interview.meeting_link if interview.meeting_link else 'To be provided'}</a></p>
+        </div>
+        <br>
+        <p>Please make sure to log in 5 minutes before your scheduled time slot. Good luck!</p>
+        <br>
+        <p>Best regards,<br>The Zentry Team</p>
+      </body>
+    </html>
+    """
+    
+    msg.attach(MIMEText(html_body, 'html'))
+    try:
+        with smtplib.SMTP('127.0.0.1', 1025) as server:
+            server.send_message(msg)
+        return f"Interview reminder email successfully sent to {interview.application.student.email}"
+    except Exception as e:
+        return f"Failed to send email: {str(e)}"

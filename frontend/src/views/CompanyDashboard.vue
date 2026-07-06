@@ -1,5 +1,5 @@
 <script setup>
-import {ref , onMounted} from 'vue';
+import {ref , onMounted , computed} from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore } from '@/stores/auth';
 import { useCompanyStore } from '@/stores/auth';
@@ -14,8 +14,19 @@ onMounted(async () => {
     await companyStore.setCompanyDetails(authStore.auth_token); 
   }
   console.log("Company Details Data:", companyStore.companyDetails);
+  await companyStore.fetchNotifications()
 });
 
+const notifications = computed(() => companyStore.notifications)
+
+const unreadCount = computed(() => {
+  if (!notifications.value) return 0;
+  return notifications.value.filter(n => !n.is_read).length
+})
+
+async function openNotifications(){
+await companyStore.fetchNotifications()
+}
 
 function logout(){
   authStore.clearUser();
@@ -23,6 +34,19 @@ function logout(){
   router.push('/login');
   toast.success('Logged out')
 }
+const formatDate = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  
+  return date.toLocaleString('en-US', {
+    month: 'short', 
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric', 
+    minute: '2-digit', 
+    hour12: true 
+  })
+};
 </script>
 <template>
 <div class="container-fluid min-vh-100 bg-light p-4 m-0">
@@ -36,11 +60,25 @@ function logout(){
         </button>
  <div class="collapse navbar-collapse" id="navbarNav">
   <div class="navbar-nav ms-auto d-flex align-items-end align-items-md-center pt-2 pt-md-0 px-3 px-md-0">
-    
+    <button
+  v-if="companyStore.companyDetails?.company?.id"
+  to='/company-dashboard/notifications'
+  class="btn btn-outline-light position-relative me-md-2 mb-2 mb-md-0 px-3 py-2" data-bs-toggle="modal" data-bs-target="#notificationsModal"
+  active-class="bg-light text-dark fw-medium"
+  @click="openNotifications()"
+><i class="bi bi-bell"></i><span 
+    v-if="unreadCount > 0" 
+    class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+    style="font-size: 0.65rem;"
+  >
+    {{ unreadCount }}
+    <span class="visually-hidden">unread notifications</span>
+  </span>
+  </button>
  <RouterLink
   v-if="companyStore.companyDetails?.company?.id"
   :to="`/company-dashboard/profile/${companyStore.companyDetails.company.id}`"
-  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-2 py-1.5"
+  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-4 py-2"
   active-class="bg-light text-dark fw-medium"
 >
   Profile
@@ -62,6 +100,84 @@ function logout(){
       <component :is="Component" />
     </transition>
 </RouterView>
+</div>
+<div class="modal fade" id="notificationsModal" tabindex="-1" aria-labelledby="notificationsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content shadow border-0">
+      <div class="modal-header align-items-center bg-dark text-white border-bottom-0">
+        <h6 class="modal-title mb-0 d-flex align-items-center gap-2" id="notificationsModalLabel">
+          Notifications
+          <span v-if="unreadCount > 0" class="badge bg-primary rounded-pill">{{ unreadCount }}</span>
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div v-if="notifications?.length === 0" class="p-5 text-center text-muted">
+          You're all caught up!
+        </div>
+        <div v-else class="list-group list-group-flush">
+          <div 
+            v-for="notification in notifications" 
+            :key="notification.id"
+            :class="[
+              'list-group-item d-flex justify-content-between align-items-start p-3 border-start-0 border-end-0',
+              notification.is_read ? 'bg-light text-muted opacity-75' : 'bg-white'
+            ]"
+          >
+            <div class="ms-1 me-auto w-100">
+  <div class="d-flex align-items-center gap-2 mb-1">
+    <span 
+      v-if="!notification.is_read" 
+      class="bg-primary rounded-circle flex-shrink-0" 
+      style="width: 8px; height: 8px;"
+    ></span>
+    <span :class="notification.is_read ? 'text-muted' : 'text-dark fw-medium'">
+      {{ notification.message }}
+    </span>
+    
+  </div>
+  <div 
+    class="text-muted" 
+    :class="!notification.is_read ? 'ms-3' : ''" 
+    style="font-size: 0.75rem;"
+  >
+    {{ formatDate(notification.date_created) }}
+  </div>
+</div>
+            <button 
+  v-if="!notification.is_read"
+  @click="companyStore.markAsRead(notification.id)" 
+  class="btn btn-light text-success border-0 rounded-circle ms-3 flex-shrink-0 d-flex align-items-center justify-content-center p-0" 
+  style="width: 32px; height: 32px;"
+  title="Mark as read"
+>
+  <i class="bi bi-check-lg fs-5"></i>
+</button>
+<button
+  v-if="notification.is_read"
+  @click="companyStore.deleteNotification(notification.id)"
+  class="btn btn-light text-danger border-0 rounded-circle ms-3 flex-shrink-0 d-flex align-items-center justify-content-center p-0"
+  style="width: 32px; height: 32px;"
+  title="Delete notification"
+>
+  <i class="bi bi-trash fs-5"></i>
+</button>
+            
+          </div>
+        </div>
+      </div>
+      <div v-if="unreadCount > 0" class="modal-footer justify-content-center p-3 bg-light border-top-0">
+        <button 
+          type="button" 
+          class="btn btn-outline-primary btn-sm w-100 rounded-pill" 
+          @click="companyStore.markAllAsRead()"
+        >
+          Mark all as read
+        </button>
+      </div>
+
+    </div>
+  </div>
 </div>
 </div>
 </template>

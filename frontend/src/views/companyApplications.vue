@@ -1,7 +1,7 @@
 <script setup>
 import { useRouter ,useRoute } from 'vue-router';
 import { useAuthStore , useCompanyStore,useApplicatonStore } from '@/stores/auth';
-import { onMounted , ref ,computed,nextTick } from 'vue';
+import { onMounted , ref ,computed } from 'vue';
 import { toast } from 'vue3-toastify';
 
 const route=useRoute();
@@ -20,7 +20,6 @@ onMounted(async () => {
     const data = await companyStore.loadApplicationsOfDrive(route.params.drive_id);
     applicationsList.value = data || [];
     await applicationsStore.loadscheduledInterviews();
-    console.log("Final applicationsList:", applicationsList.value);
 });
 const openApplicationInfo = async (application) => {
   selectedApplication.value = application;
@@ -118,6 +117,14 @@ const markAsCompleted = async () => {
         toast.error("An error occurred.");
     }
 };
+const selectedOL = ref(null);
+const handleFileChange = (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    selectedOL.value = file;
+  }
+};
+
 const submitSchedule = async () => {
   authStore.startLoading();
 try {
@@ -158,24 +165,27 @@ try {
 const updateStatus = async () => {
   if (!selectedApplication.value || !newStatus.value) return;
 
+  const formData = new FormData();
+  formData.append('status', newStatus.value);
+  formData.append('feedback', selectedApplication.value.feedback);
+  if (selectedOL.value) {
+    formData.append('ol', selectedOL.value);
+  }
+
   try {
     const response = await fetch(`http://127.0.0.1:5000/applications/${selectedApplication.value.id}/status`, {
-      method: "PUT",
+      method: 'PUT',
       headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${companyStore.auth_token}`
+        'Authorization': `Bearer ${companyStore.auth_token}`
       },
-      body: JSON.stringify({ status: newStatus.value ,feedback:feedback.value })
+      body: formData 
     });
 
     if (response.ok) {
-      const index = applicationsList.value.findIndex(app => app.id === selectedApplication.value.id);
-      if (index !== -1) {
-        applicationsList.value[index].status = newStatus.value;
-        selectedApplication.value.status = newStatus.value;
-        toast.success("Application status upated successfully")
-        
-      }
+      toast.success("Application status updated successfully");
+      const data = await companyStore.loadApplicationsOfDrive(route.params.drive_id);
+      applicationsList.value = data || [];
+    await applicationsStore.loadscheduledInterviews();
     } else {
       toast.error("Failed to update status");
     }
@@ -183,6 +193,7 @@ const updateStatus = async () => {
     console.error("Error updating status:", error);
   }
 };
+
 const confirmAndMarkPlaced = async () => {
   const isConfirmed = window.confirm("Are you sure you want to mark this candidate as Placed? This will finalize their application.");
   if (isConfirmed) {
@@ -300,13 +311,13 @@ const dateError = computed(() => {
           </div>
 
           <div class="col-md-6 d-flex align-items-end">
-            <a :href="`http://127.0.0.1:5000/resumes/${selectedApplication.cv_filename}`" target="_blank" class="btn btn-outline-secondary w-100" :class="{'disabled': !selectedApplication.cv_filename}">
+            <a :href="`http://127.0.0.1:5000/static/uploads/cv/${selectedApplication.cv_filename}`" target="_blank" class="btn btn-outline-secondary w-100" :class="{'disabled': !selectedApplication.cv_filename}">
               View Resume
             </a>
           </div>
       <div v-if="!['Selected', 'Rejected'].includes(selectedApplication.status)" class="col-12">
     <label class="form-label fw-bold small text-dark mb-1">Feedback</label>
-    <textarea class="form-control bg-light" v-model="feedback" rows="3" placeholder="Enter feedback for the student (optional)..."></textarea>
+    <textarea class="form-control bg-light" v-model="selectedApplication.feedback" rows="3" placeholder="Enter feedback for the student (optional)..."></textarea>
 </div>
 <div class="col-12 mt-4">
     <h6 class="fw-bold mb-3 border-bottom pb-2">Interview History</h6>
@@ -331,6 +342,10 @@ const dateError = computed(() => {
             </div>
         </li>
     </ul>
+</div>
+<div v-if="!['Selected','Shortlisted'].includes(selectedApplication.status)" class="form-group mb-3">
+        <label for="olUpload" class="form-label text-muted small fw-medium mb-1">Upload Offer Letter (PDF, DOCX)</label>
+        <input type="file" id="olUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx">
 </div>
 <div v-if="!['Selected', 'Rejected'].includes(selectedApplication.status)" class="col-12 mt-4">
     <label class="form-label fw-bold small text-dark mb-2">Update Status</label>

@@ -56,9 +56,18 @@ onMounted(async() => {
 </script>
 <template>
   <div class="container-fluid bg-light p-4 m-0">
-    <h2 class="text-start fw-light mt-4 mb-4">
+    <div class="d-flex justify-content">
+    <h2 class="text-start fw-light mt-2 mb-2">
       Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS'">{{ studentStore.studentDetails?.fname }}</span>
     </h2>
+    <button
+        type="button"
+        @click="router.push('/student-dashboard/applications')"
+        class="btn ms-auto rounded-pill btn-dark"
+      >
+        Applications
+      </button>
+      </div>
     <hr>
     <div v-if="dashRoute.includes($route.name)">
     <div class="container-fluid mb-5">
@@ -69,10 +78,25 @@ onMounted(async() => {
             <button
               type="button"
               @click="router.push(`/student-dashboard/home/drive/${drive.id}`)"
-              class="btn btn-primary"
+              class="btn btn-primary rounded-pill"
             >
               Info
             </button>
+            <button 
+      v-if="studentStore.hasAppliedToDrive(drive.id)" 
+      disabled
+      class="btn btn-secondary rounded-pill px-5"
+    >
+      Applied
+    </button>
+    
+    <button 
+      v-else
+      @click="confirmAndApply(drive.id)"
+      class="btn btn-success rounded-pill px-5"
+    >
+      Apply
+    </button>
             <span v-if="studentStore.hasAppliedToDrive(drive.id)" class="text-success ms-2" title="Applied">
               <i class="bi bi-check-circle-fill"></i>
             </span>
@@ -92,9 +116,15 @@ onMounted(async() => {
             <button
               type="button"
               @click="router.push(`/student-dashboard/home/drive/${drive.id}`)"
-              class="btn btn-primary"
+              class="btn btn-primary rounded-pill"
             >
               Info
+            </button>
+            <button v-if="studentStore.reminderActive(drive.id)" disabled class="btn btn-sm btn-outline-secondary rounded-pill px-5">
+              Reminder Active
+            </button>
+            <button v-else @click="studentStore.setReminder(drive.id)"class="btn btn-outline-primary rounded-pill px-5">
+              Set Reminder
             </button>
             <span v-if="studentStore.reminderActive(drive.id)" class="text-success ms-2" title="Reminder Active">
               <i class="bi bi-check-circle-fill"></i>

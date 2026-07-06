@@ -39,21 +39,21 @@ watch(
       <button
         type="button"
         @click="router.push(`/company-dashboard/drive/${drive.id}`)"
-        class="btn btn-primary"
+        class="btn rounded-pill btn-primary"
       >
         Info
       </button>
       <button
         type="button"
         @click="router.push(`/company-dashboard/drive/${drive.id}/edit`)"
-        class="btn btn-secondary"
+        class="btn rounded-pill btn-secondary"
       >
         Edit
       </button>
       <button
         type="button"
         @click="router.push(`/company-dashboard/drive/${drive.id}/applications`)"
-        class="btn btn-dark"
+        class="btn rounded-pill btn-dark"
       >
         Applications
       </button>

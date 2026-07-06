@@ -1,5 +1,5 @@
 <script setup>
-import {ref , onMounted} from 'vue';
+import {ref , onMounted ,computed} from 'vue';
 import { useRouter } from 'vue-router';
 import { useAuthStore ,useStudentStore } from '@/stores/auth';
 import { toast } from 'vue3-toastify';
@@ -7,6 +7,7 @@ const authStore = useAuthStore();
 const studentStore = useStudentStore();
 const router = useRouter();
 const searchQuery = ref('');
+
 const backurls=['/student-dashboard/search','/student-dashboard/view/drives','/student-dashboard/view/companies','/student-dashboard/applications'];
 const backurlname=['student-drive-info']
 async function handleSearch() {
@@ -16,13 +17,22 @@ async function handleSearch() {
   }
   router.push({ name: 'student-search', query: { q: searchQuery.value } });
 }
-
+async function openNotifications(){
+studentStore.fetchNotifications()
+notifications.value=studentStore.notifications
+}
 onMounted(async () => {
   if (!studentStore.studentDetails) {
-    await studentStore.setStudentDetails(authStore.auth_token);
-  }
-  console.log("Student Details Data:", studentStore.studentDetails);
-});
+  await studentStore.setStudentDetails(authStore.auth_token);
+  await studentStore.fetchNotifications()
+}});
+
+const notifications = computed(() => studentStore.notifications)
+
+const unreadCount = computed(() => {
+  if (!notifications.value) return 0;
+  return notifications.value.filter(n => !n.is_read).length
+})
 
 function logout(){
   authStore.clearUser();
@@ -30,6 +40,19 @@ function logout(){
   router.push('/login');
   toast.success('Logged out')
 }
+const formatDate = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  
+  return date.toLocaleString('en-US', {
+    month: 'short', 
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric', 
+    minute: '2-digit', 
+    hour12: true 
+  });
+};
 
 </script>
 
@@ -50,17 +73,30 @@ function logout(){
       <button class="btn btn-secondary" @click.prevent="handleSearch">Search</button>
     </form>
     </div>
-  <div class="navbar-nav ms-auto d-flex align-items-end align-items-md-center pt-2 pt-md-0 px-3 px-md-0">
-    
+  <div class="navbar-nav ms-auto d-flex align-items-end align-items-md-center pt-2 pt-md-0px-3 py-2 px-md-0">
+  <button
+  v-if="studentStore.studentDetails?.id"
+  to='/student-dashboard/notifications'
+  class="btn btn-outline-light position-relative me-md-2 mb-2 mb-md-0 px-3 py-2" data-bs-toggle="modal" data-bs-target="#notificationsModal"
+  active-class="bg-light text-dark fw-medium"
+  @click="openNotifications()"
+><i class="bi bi-bell"></i><span 
+    v-if="unreadCount > 0" 
+    class="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger"
+    style="font-size: 0.65rem;"
+  >
+    {{ unreadCount }}
+    <span class="visually-hidden">unread notifications</span>
+  </span>
+  </button>
  <RouterLink
   v-if="studentStore.studentDetails?.id"
   :to="`/student-dashboard/profile/${studentStore.studentDetails.id}`"
-  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-2 py-1.5"
+  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-4 py-2"
   active-class="bg-light text-dark fw-medium"
 >
   Profile
 </RouterLink>
-
     <button class="btn btn-primary px-2 py-1.5" @click="logout">
       Logout
     </button>
@@ -85,6 +121,84 @@ function logout(){
       <component :is="Component" :key="route.path"/>
     </transition>
 </RouterView>
+<div class="modal fade" id="notificationsModal" tabindex="-1" aria-labelledby="notificationsModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-scrollable">
+    <div class="modal-content shadow border-0">
+      <div class="modal-header align-items-center bg-dark text-white border-bottom-0">
+        <h6 class="modal-title mb-0 d-flex align-items-center gap-2" id="notificationsModalLabel">
+          Notifications
+          <span v-if="unreadCount > 0" class="badge bg-primary rounded-pill">{{ unreadCount }}</span>
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div v-if="notifications?.length === 0" class="p-5 text-center text-muted">
+          You're all caught up!
+        </div>
+        <div v-else class="list-group list-group-flush">
+          <div 
+            v-for="notification in notifications" 
+            :key="notification.id"
+            :class="[
+              'list-group-item d-flex justify-content-between align-items-start p-3 border-start-0 border-end-0',
+              notification.is_read ? 'bg-light text-muted opacity-75' : 'bg-white'
+            ]"
+          >
+            <div class="ms-1 me-auto w-100">
+  <div class="d-flex align-items-center gap-2 mb-1">
+    <span 
+      v-if="!notification.is_read" 
+      class="bg-primary rounded-circle flex-shrink-0" 
+      style="width: 8px; height: 8px;"
+    ></span>
+    <span :class="notification.is_read ? 'text-muted' : 'text-dark fw-medium'">
+      {{ notification.message }}
+    </span>
+    
+  </div>
+  <div 
+    class="text-muted" 
+    :class="!notification.is_read ? 'ms-3' : ''" 
+    style="font-size: 0.75rem;"
+  >
+    {{ formatDate(notification.date_created) }}
+  </div>
+</div>
+            <button 
+  v-if="!notification.is_read"
+  @click="studentStore.markAsRead(notification.id)" 
+  class="btn btn-light text-success border-0 rounded-circle ms-3 flex-shrink-0 d-flex align-items-center justify-content-center p-0" 
+  style="width: 32px; height: 32px;"
+  title="Mark as read"
+>
+  <i class="bi bi-check-lg fs-5"></i>
+</button>
+<button
+  v-if="notification.is_read"
+  @click="studentStore.deleteNotification(notification.id)"
+  class="btn btn-light text-danger border-0 rounded-circle ms-3 flex-shrink-0 d-flex align-items-center justify-content-center p-0"
+  style="width: 32px; height: 32px;"
+  title="Delete notification"
+>
+  <i class="bi bi-trash fs-5"></i>
+</button>
+            
+          </div>
+        </div>
+      </div>
+      <div v-if="unreadCount > 0" class="modal-footer justify-content-center p-3 bg-light border-top-0">
+        <button 
+          type="button" 
+          class="btn btn-outline-primary btn-sm w-100 rounded-pill" 
+          @click="studentStore.markAllAsRead()"
+        >
+          Mark all as read
+        </button>
+      </div>
+
+    </div>
+  </div>
+</div>
 </div>
 </template>
 <style scoped>

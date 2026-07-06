@@ -80,6 +80,14 @@ function Validation() {
   }, 500);
 };
 
+const selectedCV = ref(null);
+
+const handleFileChange = (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    selectedCV.value = file;
+  }
+};
 
 async function registerStudent() {
   if (username.value === '' || fname.value === '' || lname.value === '' || contact.value === '' || dob.value === '' || email.value === '' || password.value === '') {
@@ -96,24 +104,22 @@ async function registerStudent() {
   }
  authStore.startLoading()
 try{
-    const studentUser = {
-        username: username.value,
-        fname: fname.value,
-        lname: lname.value,
-        contact: contact.value,
-        dob: dob.value,
-        email: email.value,
-        password: password.value
-    };
+    const formData = new FormData();
+    formData.append('username', username.value);
+    formData.append('fname', fname.value);
+    formData.append('lname', lname.value);
+    formData.append('contact', contact.value);
+    formData.append('dob', dob.value);
+    formData.append('email', email.value);
+    formData.append('password', password.value);
     
+    if (selectedCV.value) {
+      formData.append('cv', selectedCV.value);
+    }
     const response = await fetch('http://127.0.0.1:5000/student/register', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(studentUser)
+      method: 'POST',
+      body: formData
     });
-
     if (response.ok) {
         router.push({ name: 'login' });
         toast.success('User registered , You can login')
@@ -221,6 +227,10 @@ async function registerCompany() {
             <label for="email" class="mb-1">Email:</label>
             <input type="email" class="form-control" @input="Validation()" v-model="email" required>
             <div v-if="emailError" class="text-danger mt-1">{{ emailError }}</div>
+        </div>
+        <div class="form-group mb-3">
+        <label for="cvUpload" class="form-label text-muted small fw-medium mb-1">Upload CV (PDF, DOCX)</label>
+            <input type="file" id="cvUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx">
         </div>
         <div class="form-group mb-3">
             <label for="password" class="mb-1">Password:</label>

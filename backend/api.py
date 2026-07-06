@@ -1,4 +1,5 @@
 from tasks import *
+from extensions import cache
 from flask_restful import Resource
 from flask import jsonify , make_response, request,current_app
 from models import *
@@ -233,6 +234,16 @@ class Login(Resource):
                 response_data["approval_status"] = 'rejected'
             elif company_obj and company_obj.approval_status == 'approved':
                 response_data["approval_status"] = 'approved'
+            if company_obj and company_obj.blacklisted == 'yes':
+                response_data["blacklisted"] = 'yes'
+            elif company_obj and company_obj.blacklisted == 'no':
+                response_data["blacklisted"] = 'no'
+        elif user_obj.role == 'student':
+            student_obj = Students.query.filter_by(id=user_obj.id).first()
+            if student_obj and student_obj.blacklisted == 'yes':
+                response_data["blacklisted"] = 'yes'
+            elif student_obj.blacklisted == 'no':
+                response_data["blacklisted"] = 'no'
         return make_response(jsonify(response_data), 200)
     
 class Drive(Resource):
@@ -408,7 +419,7 @@ class Action(Resource):
                     return make_response(jsonify({"message": "Drive not found"}), 404)
                 drive.approval_status = 'approved' if action == 'approve' else 'rejected'
                 db.session.commit()
-                notify_company_for_drive.delay(drive.id,action,feedback)
+                notify_company_drive(drive.id,action,feedback)
                 return make_response(jsonify({"message": f"Drive {action}d successfully"}), 200)
             else:
                 return make_response(jsonify({"message": "company_id or drive_id is required"}), 400)
@@ -416,7 +427,17 @@ class Action(Resource):
             db.session.rollback()
             return make_response(jsonify({"message": "Action failed", "error": str(e)}), 400)
         
-
+def notify_company_drive(drive_id,action,feedback):
+    drive=Drive.query.filter_by(id=drive_id).first()
+    if action=='approve':
+        message=f"{drive.title} is Approved by the admin"
+    elif action=='reject':
+        message=f"{drive.title} is Rejected by the admin. Feedback:{feedback}"
+    new_notificaton=Notification(message=message,drive_id=drive_id,company_id=drive.company_id)
+    db.session.add(new_notificaton)
+    db.session.commit()
+    notify_company_for_drive.delay(drive_id,action,feedback)
+    
 class Pending(Resource):
     @jwt_required()
     def get(self,obj):
@@ -484,6 +505,12 @@ class Pending(Resource):
 def send_reminder(drive_id):
     reminder_students=Reminder.query.filter_by(drive_id=drive_id).all()
     student_ids=[reminder.student_id for reminder in reminder_students]
+    drive=Drives.query.filter_by(id=drive_id).first()
+    message=f"{drive.title} drive at {drive.company.name} is now Active , you can now apply for this drive"
+    for obj in reminder_students:
+        new_notification=Notification(message=message,student_id=obj.student_id,company_id=obj.company_id,reminder_id=obj.id,drive_id=obj.drive_id)
+        db.session.add(new_notification)
+    db.session.commit()
     remind_students.delay(student_ids,drive_id)
     Reminder.query.filter_by(drive_id=drive_id).delete()
     db.session.commit()
@@ -539,6 +566,7 @@ class AllList(Resource):
         if current_user.role != 'admin':
             return make_response(jsonify({"message": "Unauthorized"}), 403)
         if obj=='students':
+            print("--- Database query executed! ---")
             students_list = db.session.query(Students, User).join(User, Students.id == User.id).all()
             for student, user in students_list:
                 result.append({
@@ -783,6 +811,10 @@ class CompanyProfile(Resource):
     
 def send_notification(status,app_id,feedback):
     application=Applications.query.filter_by(id=app_id).first()
+    message=f"Your application for the position {application.drive.position.title} was {status}"
+    new_notificaton=Notification(student_id=application.student_id,company_id=application.company_id,message=message,drive_id=application.drive_id)
+    db.session.add(new_notificaton)
+    db.session.commit()
     send_status_update_email.delay(
         student_email=application.student.email,
         student_name=f"{application.student.fname} {application.student.lname}",
@@ -857,6 +889,7 @@ class ApplicationsAPI(Resource):
         try:
             db.session.add(new_application)
             db.session.commit()
+            applications_notification(new_application.drive_id,new_application.company_id)
             return {"message": "Application submitted successfully"}, 201
         except Exception as e:
             db.session.rollback()
@@ -893,6 +926,12 @@ class ApplicationsAPI(Resource):
         except Exception as e:
             db.session.rollback()
             return {"message": "An error occurred while updating the application"}, 500
+def applications_notification(drive_id,company_id):
+    drive=Drives.query.filter_by(id=drive_id).first()
+    message=f"New application received in the drive {drive.title} for the position {drive.position.title}"
+    new_notificaton=Notification(message=message,company_id=company_id,drive_id=drive_id)
+    db.session.add(new_notificaton)
+    db.session.commit()
 
 class ReminderAPI(Resource):
     def get(self, student_id=None):
@@ -1011,4 +1050,78 @@ class Interviews(Resource):
         except Exception as e:
             db.session.rollback()
             return make_response(jsonify({"message": "Failed to mark interview as complete", "error": str(e)}), 500)
+
+class Notifications(Resource):
+    def get(self, studentId=None, companyId=None):
+        result = []
+        try:
+            if studentId:
+                students_notifications = Notification.query.filter_by(student_id=studentId).all()
+                for notification in students_notifications:
+                    result.append({
+                        "id": notification.id,
+                        "reminder_id": notification.reminder_id,
+                        "message": notification.message,
+                        "is_read": notification.is_read,
+                        "date_created": notification.date_created.isoformat() if notification.date_created else None,
+                        "student_id": notification.student_id,
+                        "drive_id": notification.drive_id,
+                        "company_id": notification.company_id
+                    })
+                    
+            if companyId:
+                company_notifications = Notification.query.filter_by(company_id=companyId,student_id=None).all()
+                for notification in company_notifications:
+                    result.append({
+                        "id": notification.id,
+                        "reminder_id": notification.reminder_id,
+                        "message": notification.message,
+                        "is_read": notification.is_read,
+                        "date_created": notification.date_created.isoformat() if notification.date_created else None,
+                        "student_id": notification.student_id,
+                        "drive_id": notification.drive_id,
+                        "company_id": notification.company_id
+                    })
+                    
+        except Exception as e:
+            return make_response(jsonify({"message": "Failed to fetch notifications", "error": str(e)}), 500)
+        return make_response(jsonify({"notifications": result}), 200)
+    
+    def put(self):
+        data=request.get_json()
+        student_id=data.get('student_id')
+        notification_id=data.get('id')
+        company_id=data.get('company_id')
+        try:
+            if student_id:
+                notification_obj=Notification.query.filter_by(student_id=student_id).all()
+                for notification in notification_obj:
+                    notification.is_read=True
+            if company_id:
+                notification_obj=Notification.query.filter_by(company_id=company_id,student_id=None).all()
+                for notification in notification_obj:
+                    notification.is_read=True
+            if notification_id:
+                notification_obj=Notification.query.filter_by(id=notification_id).first()
+                notification_obj.is_read=True
+            db.session.commit()
+            return {"message": f"Successfully marked notification as read"}, 200
+        except Exception as e:
+            db.session.rollback()
+            return {"message": "An error occurred while updating the notification"}, 500
+        
+    def delete(self):
+        data=request.get_json()
+        notification_id=data.get('id')
+        try:
+            notification_obj=Notification.query.filter_by(id=notification_id).first()
+            db.session.delete(notification_obj)
+            db.session.commit()
+            return {"message": f"Successfully deleted notification"}, 200
+        except Exception as e:
+            db.session.rollback()
+            return {"message": "An error occurred while deleting the notification"}, 500
+        
+
+
 

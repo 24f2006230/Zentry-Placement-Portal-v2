@@ -169,7 +169,6 @@ function handleResponse({ id, action, subject }) {
   if (action === 'reject') {
     isModalOpen.value = true;
   } else if (action === 'approve') {
-    feedbackText.value = '';
     submitResponse();
   }
 }
@@ -183,75 +182,68 @@ function closeModal() {
 
 
 async function submitResponse() {
-  if (!feedbackText.value.trim() && pendingAction.value.action!='approve') {
-    toast.error('Feedback is required.');
-    return;
-  }
-
-  const { id, action, subject } = pendingAction.value;
-  const feedback = feedbackText.value;
-
-  if (subject === 'company') {
-    authStore.startLoading();
-    try {
-      const response = await fetch('http://127.0.0.1:5000/admin/action', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authStore.auth_token}`
-        },
-        body: JSON.stringify({ company_id: id, action: action, feedback: feedback })
-      });
-      
-      if (response.ok) {
-        router.push('/admin-dashboard');
-        await loadPendings('companies');
-        await countStore.loadCounts();
-        closeModal();
-        if (action === 'reject') {
-          toast.success('Company Rejected');
-        } else if (action === 'approve') {
-          toast.success('Company Approved');
-        }
-      } else {
-        console.error('Failed to respond to backend');
-      }
-    } catch (error) {
-      toast.error('Error responding to backend', error);
+    if (!feedbackText.value.trim() && pendingAction.value.action !== 'approve') {
+        toast.error('Feedback is required.');
+        return;
     }
-    authStore.stopLoading();
-  } 
-  
-  else if (subject === 'drive') {
+
+    const { id, action, subject } = pendingAction.value;
+    const feedback = feedbackText.value;
+
     authStore.startLoading();
+
     try {
-      const response = await fetch('http://127.0.0.1:5000/admin/action', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${authStore.auth_token}`
-        },
-        body: JSON.stringify({ drive_id: id, action: action, feedback: feedback })
-      });
-      
-      if (response.ok) {
-        router.push('/admin-dashboard');
-        await loadPendings('drives');
-        await countStore.loadCounts();
-        closeModal();
-        if (action === 'reject') {
-          toast.success('Drive Rejected');
-        } else if (action === 'approve') {
-          toast.success('Drive Approved');
+        if (subject === 'company') {
+            const response = await fetch('http://127.0.0.1:5000/admin/action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authStore.auth_token}`
+                },
+                body: JSON.stringify({ company_id: id, action: action, feedback: feedback })
+            });
+            if (response.ok) {
+                if (action === 'reject') {
+                    closeModal();
+                    toast.success('Company Rejected');
+                } else if (action === 'approve') {
+                    toast.success('Company Approved');
+                }
+                
+                await loadPendings('companies');
+                await countStore.loadCounts();
+            } else {
+                console.error('Failed to respond to backend');
+            }
+        } 
+        else if (subject === 'drive') {
+            const response = await fetch('http://127.0.0.1:5000/admin/action', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${authStore.auth_token}`
+                },
+                body: JSON.stringify({ drive_id: id, action: action, feedback: feedback })
+            });
+
+            if (response.ok) {
+                if (action === 'reject') {
+                    closeModal();
+                    toast.success('Drive Rejected');
+                } else if (action === 'approve') {
+                    toast.success('Drive Approved');
+                }
+                await loadPendings('drives');
+                await countStore.loadCounts();
+            } else {
+                console.error('Failed to respond to backend');
+            }
         }
-      } else {
-        console.error('Failed to respond to backend');
-      }
     } catch (error) {
-      toast.error('Error responding to backend', error);
+        toast.error('Error responding to backend', error);
+    } finally {
+        authStore.stopLoading();
     }
-    authStore.stopLoading();
-  }
 }
 
 async function loadPendings(obj) {

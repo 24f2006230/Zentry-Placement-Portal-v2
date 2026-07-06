@@ -2,7 +2,6 @@ import datetime
 from datetime import date
 from config import db
 
-# Models for the Portal
 class User(db.Model):
     __tablename__ = 'user'
     id = db.Column(db.Integer, primary_key=True, autoincrement=True)
@@ -12,11 +11,6 @@ class User(db.Model):
 
     student = db.relationship('Students', backref='user', uselist=False)
     company = db.relationship('Companies', backref='user', uselist=False)
-    admin = db.relationship('Admin', backref='user', uselist=False)
-
-class Admin(db.Model):
-    __tablename__ = 'admin'
-    id = db.Column(db.Integer,db.ForeignKey('user.id'), primary_key=True)
 
 class Students(db.Model):
     __tablename__ = 'students'

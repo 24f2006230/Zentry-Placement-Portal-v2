@@ -6,6 +6,7 @@ export const useAuthStore = defineStore('auth', () => {
   const auth_token = ref(localStorage.getItem('token') || null)
   const userRole = ref(localStorage.getItem('user_role') || null)
   const approval_status = ref(localStorage.getItem('approval_status') || null)
+  const blacklisted = ref(localStorage.getItem('blacklisted') || null)
   const isAuthenticated = computed(() => auth_token.value!=null)
 
   const loading = ref(false)
@@ -18,12 +19,14 @@ export const useAuthStore = defineStore('auth', () => {
     loading.value = false
   }
 
-  function setUser(token ,role, status) {
+  function setUser(token ,role, status ,isBlacklisted) {
     auth_token.value = token
     userRole.value = role
     approval_status.value = status || null
+    blacklisted.value= isBlacklisted || null 
     localStorage.setItem('token', auth_token.value)
     localStorage.setItem('user_role', userRole.value)
+    localStorage.setItem('blacklisted', blacklisted.value)
     if (userRole.value === 'company') {
       localStorage.setItem('approval_status', approval_status.value)
     }else {
@@ -38,15 +41,17 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('token')
     localStorage.removeItem('user_role')
     localStorage.removeItem('approval_status')
+    localStorage.removeItem('blacklisted')
   }
 
 
-  return { auth_token, userRole, isAuthenticated, setUser, clearUser , approval_status ,startLoading,stopLoading ,loading}
+  return { auth_token, userRole, isAuthenticated, setUser, clearUser , approval_status ,startLoading,stopLoading ,loading,blacklisted}
 })
 
 export const useCompanyStore = defineStore('company', () => {
   const companyDetails = ref(null)
   const apps = ref([]);
+  const notifications = ref([]);
 
   async function setCompanyDetails(auth_token , username) {
     companyDetails.value = null
@@ -90,7 +95,121 @@ export const useCompanyStore = defineStore('company', () => {
       apps.value = [];
     }
   }
-  return { companyDetails, setCompanyDetails,clearCompanyDetails ,loadApplicationsOfDrive }
+
+  async function fetchNotifications() {
+  const companyId = companyDetails.value?.company?.id;
+  if (!companyId) {
+    toast.error("Company details not found. Please log in again.");
+    return { success: false };
+  }
+  const authStore=useAuthStore;
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/notifications/company/${companyId}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      }
+      });
+    if (response.ok) {
+      const data=await response.json()
+      notifications.value = data.notifications
+    } else {
+      const errorData = await response.json(); 
+      console.error(errorData.message || "Failed to fetch notifications");
+      return { success: false };
+    }
+  } catch (error) {
+    console.error("Error fetching notifications:", error);
+    return { success: false };
+  }}
+
+  async function markAsRead(notificationId) {
+  const notification = notifications.value.find((n) => n.id === notificationId);
+  if (notification) {
+    notification.is_read = true;
+  }
+  const authStore = useAuthStore();
+  try {
+    const response = await fetch("http://127.0.0.1:5000/notifications/read", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      id:notification.id
+    })
+  });
+
+    if (!response.ok) {
+      if (notification) notification.is_read = false;
+      const errorData = await response.json();
+      console.error("Failed to mark as read on server:", errorData.message);
+    }
+  } catch (error) {
+    if (notification) notification.is_read = false;
+    console.error("Error marking notification as read:", error);
+  }
+}
+
+async function markAllAsRead() {
+  const companyId = companyDetails.value?.company?.id;
+  if (!companyId) return;
+  const unreadNotifications = notifications.value.filter(n => !n.is_read);
+  notifications.value.forEach((n) => {
+    n.is_read = true;
+  });
+
+  const authStore = useAuthStore();
+  try {
+    const response = await fetch("http://127.0.0.1:5000/notifications/read", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      company_id:companyId
+      })
+    });
+
+    if (!response.ok) {
+      unreadNotifications.forEach(n => { n.is_read = false; });
+      const errorData = await response.json();
+      console.error("Failed to mark all as read on server:", errorData.message);
+    }
+  } catch (error) {
+    unreadNotifications.forEach(n => { n.is_read = false; });
+    console.error("Error marking all notifications as read:", error);
+  }
+}
+async function deleteNotification(notificationId) {
+  const authStore = useAuthStore();
+  const notification = notifications.value.find((n) => n.id === notificationId);
+  
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/notifications/delete`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      id:notification.id
+    })
+    });
+
+    if (response.ok) {
+      notifications.value = notifications.value.filter(n => n.id !== notificationId);
+    } else {
+      console.error("Failed to delete notification");
+    }
+  } catch (error) {
+    console.error("Error deleting notification:", error);
+  }
+}
+  return { companyDetails, setCompanyDetails,clearCompanyDetails ,loadApplicationsOfDrive,fetchNotifications,apps,notifications,markAsRead,markAllAsRead,deleteNotification}
 })
 
 export const useDriveStore = defineStore('drive', () => {
@@ -122,6 +241,7 @@ export const useStudentStore = defineStore('student', () => {
   const applications = ref([]);
   const studentDetails = ref(null)
   const studentRemindersList = ref([]);
+  const notifications = ref([]);
   async function setStudentDetails(auth_token) {
     studentDetails.value = null
     
@@ -199,6 +319,121 @@ const reminderActive = (driveId) => {
     return studentRemindersList.value?.some(reminder => reminder.drive_id === Number(driveId)) || false;
 };
 
+async function fetchNotifications() {
+  const studentId = studentDetails.value?.id;
+  if (!studentId) {
+    toast.error("Student details not found. Please log in again.");
+    return { success: false };
+  }
+  const authStore=useAuthStore;
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/notifications/student/${studentId}`, {
+      method: "GET",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      }
+      });
+    if (response.ok) {
+      const data=await response.json()
+      notifications.value = data.notifications
+    } else {
+      const errorData = await response.json(); 
+      console.error(errorData.message || "Failed to fetch notifications");
+      return { success: false };
+    }
+  } catch (error) {
+    console.error("Error fetching notifications:", error);
+    return { success: false };
+  }}
+
+async function markAsRead(notificationId) {
+  const notification = notifications.value.find((n) => n.id === notificationId);
+  if (notification) {
+    notification.is_read = true;
+  }
+  const authStore = useAuthStore();
+  try {
+    const response = await fetch("http://127.0.0.1:5000/notifications/read", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      id:notification.id
+    })
+  });
+
+    if (!response.ok) {
+      if (notification) notification.is_read = false;
+      const errorData = await response.json();
+      console.error("Failed to mark as read on server:", errorData.message);
+    }
+  } catch (error) {
+    if (notification) notification.is_read = false;
+    console.error("Error marking notification as read:", error);
+  }
+}
+
+async function markAllAsRead() {
+  const studentId = studentDetails.value?.id;
+  if (!studentId) return;
+  const unreadNotifications = notifications.value.filter(n => !n.is_read);
+  notifications.value.forEach((n) => {
+    n.is_read = true;
+  });
+
+  const authStore = useAuthStore();
+  try {
+    const response = await fetch("http://127.0.0.1:5000/notifications/read", {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      student_id:studentId
+      })
+    });
+
+    if (!response.ok) {
+      unreadNotifications.forEach(n => { n.is_read = false; });
+      const errorData = await response.json();
+      console.error("Failed to mark all as read on server:", errorData.message);
+    }
+  } catch (error) {
+    unreadNotifications.forEach(n => { n.is_read = false; });
+    console.error("Error marking all notifications as read:", error);
+  }
+}
+async function deleteNotification(notificationId) {
+  const authStore = useAuthStore();
+  const notification = notifications.value.find((n) => n.id === notificationId);
+  
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/notifications/delete`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      id:notification.id
+    })
+    });
+
+    if (response.ok) {
+      notifications.value = notifications.value.filter(n => n.id !== notificationId);
+    } else {
+      console.error("Failed to delete notification");
+    }
+  } catch (error) {
+    console.error("Error deleting notification:", error);
+  }
+}
+
+
 async function setReminder(driveId) {
   const studentId = studentDetails.value?.id;
   if (!studentId) {
@@ -238,7 +473,8 @@ async function setReminder(driveId) {
   }
 }
 
-  async function applyForDrive(driveId) {
+
+async function applyForDrive(driveId) {
   const studentId = studentDetails.value?.id;
 
   if (!studentId) {
@@ -275,7 +511,8 @@ async function setReminder(driveId) {
   }
   authStore.stopLoading();
 }
-  return {setStudentDetails,clearStudentDetails,studentDetails,studentsApplications,applications,hasAppliedToDrive,applyForDrive ,setReminder,studentRemindersList,reminders,reminderActive};
+  return {setStudentDetails,clearStudentDetails,studentDetails,studentsApplications,applications,hasAppliedToDrive,applyForDrive ,setReminder,studentRemindersList,
+    reminders,reminderActive ,fetchNotifications, notifications,markAsRead,markAllAsRead,deleteNotification};
 });
 
 export const useCountStore = defineStore('count', () => {

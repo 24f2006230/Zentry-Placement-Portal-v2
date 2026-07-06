@@ -109,7 +109,7 @@ const router = createRouter({
           path: 'drive/:drive_id/applications',
           name: 'drive-applications',
           props: true,
-          component: () => import('../views/companyApplications.vue')
+          component: () => import('../views/CompanyApplications.vue')
       },
       {
       path: 'create-drive',
@@ -134,6 +134,11 @@ const router = createRouter({
       component: () => import('../views/CompanyRejectedView.vue')
     },
     {
+      path: '/company-blacklisted',
+      name: 'company-blacklisted',
+      component: () => import('../views/UserBlacklisted.vue')
+    },
+    {
       path: '/student-dashboard',
       name: 'dashboard',
       redirect:'/student-dashboard/home',
@@ -148,6 +153,12 @@ const router = createRouter({
           path: 'search',
           name: 'student-search',
           component: () => import('../components/StudentSearch.vue')
+        
+        },
+        {
+          path: 'applications',
+          name: 'student-applications',
+          component: () => import('../views/StudentApplications.vue')
         },
         {
           path: 'home',
@@ -163,7 +174,12 @@ const router = createRouter({
           ]
         }]
 
-    }
+    },
+    {
+          path: '/student-blacklisted',
+          name: 'student-blacklisted',
+          component: () => import('../views/UserBlacklisted.vue')
+    },
   ]
   })
 
@@ -178,8 +194,9 @@ router.beforeEach((to, from) => {
   if (to.meta.isPublic && authStore.isAuthenticated && (to.path === '/login' || to.path === '/register')) {
     if (authStore.userRole === 'admin') return '/admin-dashboard';
     if (authStore.userRole === 'company') return '/company-dashboard';
-    return '/student-dashboard'; 
-  }
+    if (authStore.userRole === 'student') return '/student-dashboard';
+    return '/login';
+}
 
   if (to.path === '/admin-dashboard' && authStore.userRole !== 'admin') {
     toast.error('You are not authorized to access this page');
@@ -198,8 +215,16 @@ router.beforeEach((to, from) => {
       toast.error('Your company account has been rejected.');
       return '/company-rejected';
     }
+    else if (authStore.blacklisted === 'yes') {
+      toast.error('You are blacklisted');
+      return '/company-blacklisted';
+    }
   }
   if (to.path === '/company-pending' && (authStore.userRole !== 'company' || authStore.approval_status !== 'pending')) {
+    toast.error('You are not authorized to access this page');
+    return '/login';
+  }
+  if (to.path === '/company-blacklisted' && (authStore.userRole !== 'company' || authStore.blacklisted !== 'yes')) {
     toast.error('You are not authorized to access this page');
     return '/login';
   }
@@ -208,11 +233,15 @@ router.beforeEach((to, from) => {
     toast.error('You are not authorized to access this page');
     return '/login';
   }
-  if (to.path === '/student-dashboard' && authStore.userRole !== 'student') {
-    toast.error('You are not authorized to access this page');
-    return '/login';
+   if (to.path.startsWith('/student-dashboard')) {
+    if (authStore.userRole !== 'student') {
+      toast.error('You are not authorized to access this page');
+      return '/login';
+    }
+    else if (authStore.blacklisted === 'yes') {
+      toast.error('You are blacklisted');
+      return '/student-blacklisted';
+    }
   }
-
 });
-
 export default router;

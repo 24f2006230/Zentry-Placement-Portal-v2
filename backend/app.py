@@ -1,5 +1,4 @@
 from flask import Flask
-
 app=None
 from flask_restful import Api
 from flask_jwt_extended import JWTManager , current_user
@@ -10,7 +9,8 @@ from werkzeug.security import generate_password_hash
 from api import *
 from flask_cors import CORS
 from celery import Celery
-from flask_migrate import Migrate
+from celery.schedules import crontab
+from extensions import cache
 
 def celery_init_app(app):
     celery = Celery(
@@ -23,6 +23,12 @@ def celery_init_app(app):
         enable_utc=True,
         broker_connection_retry_on_startup=True
     )
+    celery.conf.beat_schedule = {
+    'send-daily-interview-reminders': {
+        'task': 'tasks.send_interview_reminder_email',
+        'schedule': crontab(hour=8, minute=0),
+    },
+}
 
     class ContextTask(celery.Task):
         def __call__(self, *args, **kwargs):
@@ -42,14 +48,18 @@ def create_app():
     api = Api(app)
     db.init_app(app)
     app.app_context().push()
+    cache.init_app(app, config={
+        'CACHE_TYPE': app.config['CACHE_TYPE'],
+        'CACHE_REDIS_URL': app.config['CACHE_REDIS_URL'],
+        'CACHE_DEFAULT_TIMEOUT': app.config['CACHE_DEFAULT_TIMEOUT']
+    })
     jwt = JWTManager(app)
     @jwt.user_lookup_loader
     def user_lookup_callback(_jwt_header, jwt_data):
         identity = jwt_data["sub"]
         return User.query.filter_by(id=int(identity)).first()
     return app ,api
-# after defining your app and db...
-migrate = Migrate(app, db)
+
 app,api=create_app()
 api.add_resource(StudentAPI, '/student/register')
 api.add_resource(StudentAPI ,'/student/details',endpoint='student_details')
@@ -72,19 +82,22 @@ api.add_resource(CompanyProfile,'/company/profile/<int:company_id>' ,'/company/p
 api.add_resource(ApplicationsAPI ,'/applications/<int:app_id>/status','/applications/apply','/applications/student/<int:student_id>','/applications/company/<int:company_id>','/applications/<int:application_id>','/applications/drive/<int:drive_id>')
 api.add_resource(ReminderAPI,'/reminders/set','/reminders/<int:student_id>')
 api.add_resource(Interviews,'/interview/schedule','/interview/scheduled','/interview/complete')
+api.add_resource(Notifications,'/notifications/student/<int:studentId>','/notifications/company/<int:companyId>','/notifications/read','/notifications/delete')
 
-
+@app.route('/test-celery')
+def test_celery():
+    from tasks import send_interview_reminder_email
+    send_interview_reminder_email.delay()
+    return "Task triggered! Check your worker terminal."
 
 
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
-        admin_exists = Admin.query.filter_by(id=1).first()
+        admin_exists = User.query.filter_by(id=1).first()
         if not admin_exists:
             password_hash = generate_password_hash('admin123')
             new_user = User(id=1, username='admin', password_hash=password_hash,role='admin')
             db.session.add(new_user)
-            new_admin = Admin(id=1)
-            db.session.add(new_admin)
             db.session.commit()
     app.run(debug=True)

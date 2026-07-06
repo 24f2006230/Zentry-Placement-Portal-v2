@@ -31,6 +31,9 @@
                <button v-if="authStore.userRole === 'student'" type="button" class="btn btn-primary rounded-pill" data-bs-toggle="modal" @click="resetEditForm" data-bs-target="#editProfileModal">
       Edit Profile
     </button>
+    <a v-if="student.cv_filename":href="`http://127.0.0.1:5000/static/uploads/cv/${student.cv_filename}`" target="_blank" class="btn btn-outline-primary rounded-pill px-4">
+    View CV
+  </a>
             </div>
           </div>
         </div>
@@ -137,12 +140,10 @@
                 <input type="text" id="studentName" class="form-control" :placeholder="student?.username" disabled>
                 <p class="form-text text-muted">Username cannot be changed.</p>
               </div>
-              
               <div class="mb-3">
                 <label for="fname" class="form-label text-muted small fw-medium mb-1">First Name</label>
                 <input type="text" id="fname" class="form-control" v-model="editForm.fname" required>
               </div>
-
               <div class="row mb-3">
                 <div class="col-md-6">
                   <label for="lname" class="form-label text-muted small fw-medium mb-1">Last Name</label>
@@ -154,17 +155,14 @@
                   <p v-if="contactError" class="form-text text-danger">{{ contactError }}</p>
                 </div>
               </div>
-
               <div class="mb-3">
                 <label for="email" class="form-label text-muted small fw-medium mb-1">Email</label>
                 <input @input="Validation" type="email" id="email" class="form-control"  v-model="editForm.email" required>
                 <p v-if="emailError" class="form-text text-danger">{{ emailError }}</p>
               </div>
-
               <div class="mb-4">
                 <label for="skills" class="form-label text-muted small fw-medium mb-1">Skills</label>
                 <input type="text" id="skills" class="form-control" v-model="editForm.skills" required>
-                
               </div>
               <div class="mb-3">
                 <label for="education" class="form-label text-muted small fw-medium mb-1">Education</label>
@@ -173,6 +171,13 @@
                <div class="mb-3">
                 <label for="experience" class="form-label text-muted small fw-medium mb-1">Experience</label>
                 <input type="text" id="experience" class="form-control"  v-model="editForm.experience" required>
+              </div>
+              <div class="mb-3">
+                <label for="cvUpload" class="form-label text-muted small fw-medium mb-1">Upload CV (PDF, DOCX)</label>
+                <input type="file" id="cvUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx" required>
+                <p v-if="student?.cv_filename" class="form-text text-muted mb-0 mt-1">
+                  Current File: {{ student.cv_filename }}
+                </p>
               </div>
               <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-4">
                 <button type="button" class="btn btn-outline-dark rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
@@ -216,7 +221,27 @@ const editForm = ref({
   education: '',
   experience: ''
 });
+const fetchStudentProfile = async () => {
+  const urlStudentId = route.params.id;
+  if (!urlStudentId) return;
 
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/student/profile/${urlStudentId}`, {
+      headers: { 'Authorization': `Bearer ${authStore.auth_token}` }
+    });
+
+    if (response.ok) {
+      const data = await response.json();
+      student.value = data.student || data;
+      await studentStore.studentsApplications(urlStudentId);
+    } else {
+      toast.error("Failed to load student profile");
+    }
+  } catch (error) {
+    console.error("Error fetching student:", error);
+    toast.error("Network error");
+  }
+};
 function Validation() {
   clearTimeout(validationTimeout)
   validationTimeout = setTimeout(async () => {
@@ -246,33 +271,46 @@ function Validation() {
   }, 200);
 };
 
+const selectedCV = ref(null);
+
+const handleFileChange = (event) => {
+  const file = event.target.files[0];
+  if (file) {
+    selectedCV.value = file;
+  }
+};
 
 const handleSave = async () => {
   authStore.startLoading();
   try {
+    const formData = new FormData();
+    for (const key in editForm.value) {
+      formData.append(key, editForm.value[key]);
+    }
+    if (selectedCV.value) {
+      formData.append('cv', selectedCV.value);
+    }
     const response = await fetch(`http://127.0.0.1:5000/student/profile/update/${route.params.id}`, {
       method: 'PUT',
       headers: {
-        'Content-Type': 'application/json',
         'Authorization': `Bearer ${authStore.auth_token}`
       },
-      body: JSON.stringify(editForm.value)
+      body: formData
     });
+
     if (response.ok) {
-  toast.success("Profile updated successfully");
-  
- 
-  const modalElement = document.getElementById('editProfileModal');
-  
- 
-  const modalInstance = bootstrap.Modal.getInstance(modalElement);
-  if (modalInstance) {
-    modalInstance.hide();
-  }
-  fetchStudentProfile(); 
-}
+      toast.success("Profile updated successfully");
+      const modalElement = document.getElementById('editProfileModal');
+      const modalInstance = bootstrap.Modal.getInstance(modalElement);
+      await fetchStudentProfile();
+      if (modalInstance) modalInstance.hide();
+    } else {
+      const errorData = await response.json();
+      throw new Error(errorData.message || "Failed to update");
+    }
   } catch (error) {
     console.error("Failed to update profile", error);
+    toast.error("Update failed: " + error.message);
   } finally {
     authStore.stopLoading();
   }
@@ -352,33 +390,9 @@ async function handleDelete() {
   authStore.stopLoading();
 }
 
-onMounted(async () => {
-  const urlStudentId = route.params.id;
-
-  if (urlStudentId) {
-    //for Admin
-    try {
-      const response = await fetch(`http://127.0.0.1:5000/student/profile/${urlStudentId}`, {
-        headers: { 'Authorization': `Bearer ${authStore.auth_token}` }
-      });
-
-      if (response.ok) {
-        const data = await response.json();
-        student.value = data.student || data;
-
-        await studentStore.studentsApplications(urlStudentId);
-      } else {
-        toast.error("Failed to load student profile");
-      }
-    } catch (error) {
-      console.error("Error fetching student:", error);
-      toast.error("Network error");
-    } finally {
-      loading.value = false;
-    }
-  }
+onMounted(() => {
+  fetchStudentProfile();
 });
-//for the student
 watch(
   () => studentStore.studentDetails,
   async (newDetails) => {

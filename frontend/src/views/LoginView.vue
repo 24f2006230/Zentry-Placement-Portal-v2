@@ -82,7 +82,7 @@ try{
     if (response.ok) {
       const data = await response.json();
       toast.success('Login successful!');
-      authStore.setUser(data.access_token, data.role , data.approval_status);
+      authStore.setUser(data.access_token, data.role , data.approval_status,data.blacklisted);
       if (data.role === 'admin') {
         router.push('/admin-dashboard');
       } else if (data.role === 'company') {
