@@ -15,12 +15,46 @@ const newStatus = ref('');
 const feedback=ref('');
 const completingApplicationId = ref(null);
 const interviewFeedback = ref('');
+const isLoading = ref(false);
 
 onMounted(async () => {
     const data = await companyStore.loadApplicationsOfDrive(route.params.drive_id);
     applicationsList.value = data || [];
     await applicationsStore.loadscheduledInterviews();
 });
+
+const triggerExport = async () => {
+  if (!companyStore.companyDetails?.company?.id) {
+    console.error("Cannot export: Company ID is missing from the store.");
+    return;
+  }
+
+  isLoading.value = true;
+  
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/export/csv/drive/${route.params.drive_id}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.auth_token}`
+      }
+    });
+    const data = await response.json();
+
+    if (response.status === 202) {
+      alert(data.message);
+    } else {
+      alert(data.message || "Something went wrong triggering the export.");
+    }
+  } catch (error) {
+    console.error("Error triggering CSV export:", error);
+    alert("Network error occurred.");
+  } finally {
+    isLoading.value = false;
+    companyStore.fetchNotifications();
+  }
+};
+
 const openApplicationInfo = async (application) => {
   selectedApplication.value = application;
   newStatus.value = application.status;
@@ -128,6 +162,7 @@ const handleFileChange = (event) => {
 const submitSchedule = async () => {
   authStore.startLoading();
 try {
+  
     const response = await fetch('http://127.0.0.1:5000/interview/schedule', {
       method: "POST",
       headers: {
@@ -176,7 +211,7 @@ const updateStatus = async () => {
     const response = await fetch(`http://127.0.0.1:5000/applications/${selectedApplication.value.id}/status`, {
       method: 'PUT',
       headers: {
-        'Authorization': `Bearer ${companyStore.auth_token}`
+        'Authorization': `Bearer ${authStore.auth_token}`
       },
       body: formData 
     });
@@ -343,7 +378,7 @@ const dateError = computed(() => {
         </li>
     </ul>
 </div>
-<div v-if="!['Selected','Shortlisted'].includes(selectedApplication.status)" class="form-group mb-3">
+<div v-if="['Selected','Shortlisted'].includes(selectedApplication.status)" class="form-group mb-3">
         <label for="olUpload" class="form-label text-muted small fw-medium mb-1">Upload Offer Letter (PDF, DOCX)</label>
         <input type="file" id="olUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx">
 </div>
@@ -376,6 +411,15 @@ const dateError = computed(() => {
     </div>
   </div>
 </div>
+<button v-if="authStore.userRole === 'company'"
+    @click="triggerExport" 
+    :disabled="isLoading || !companyStore.companyDetails?.company?.id"
+    class="btn rounded-pill ms-auto btn-dark"
+  >
+    {{ isLoading ? 'Starting Export...' : 'Export Applications to CSV' }}
+  </button>
+  <br>
+  <br>
 <div class="card border-dark shadow-sm overflow-hidden">
     <div class="card-body p-0">
       <div class="table-responsive">

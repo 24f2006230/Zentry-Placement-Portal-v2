@@ -79,9 +79,7 @@ export const useCompanyStore = defineStore('company', () => {
     const authStore = useAuthStore();
     try{
       const response = await fetch(`http://127.0.0.1:5000/applications/drive/${drive_id}`, {
-        headers: {
-          'Authorization': `Bearer${authStore.auth_token}`
-        }
+        headers: {'Authorization': `Bearer ${authStore.auth_token}`}
       });
       if (response.ok) {
     const data = await response.json();
@@ -102,7 +100,7 @@ export const useCompanyStore = defineStore('company', () => {
     toast.error("Company details not found. Please log in again.");
     return { success: false };
   }
-  const authStore=useAuthStore;
+  const authStore=useAuthStore();
   try {
     const response = await fetch(`http://127.0.0.1:5000/notifications/company/${companyId}`, {
       method: "GET",
@@ -209,7 +207,35 @@ async function deleteNotification(notificationId) {
     console.error("Error deleting notification:", error);
   }
 }
-  return { companyDetails, setCompanyDetails,clearCompanyDetails ,loadApplicationsOfDrive,fetchNotifications,apps,notifications,markAsRead,markAllAsRead,deleteNotification}
+async function deleteAllNotifications() {
+  const companyId = companyDetails.value?.company?.id;
+  if (!companyId) {
+    toast.error("Company details not found. Please log in again.");
+    return { success: false };
+  }
+  const authStore = useAuthStore();
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/notifications/delete`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      company_id: companyId
+    })
+    });
+
+    if (response.ok) {
+      notifications.value = [];
+      } else {
+      console.error("Failed to delete notifications");
+    }
+  } catch (error) {
+    console.error("Error deleting notification:", error);
+  }
+}
+  return { companyDetails, setCompanyDetails,clearCompanyDetails ,loadApplicationsOfDrive,fetchNotifications,apps,notifications,markAsRead,markAllAsRead,deleteNotification,deleteAllNotifications}
 })
 
 export const useDriveStore = defineStore('drive', () => {
@@ -242,6 +268,7 @@ export const useStudentStore = defineStore('student', () => {
   const studentDetails = ref(null)
   const studentRemindersList = ref([]);
   const notifications = ref([]);
+
   async function setStudentDetails(auth_token) {
     studentDetails.value = null
     
@@ -325,7 +352,7 @@ async function fetchNotifications() {
     toast.error("Student details not found. Please log in again.");
     return { success: false };
   }
-  const authStore=useAuthStore;
+  const authStore=useAuthStore();
   try {
     const response = await fetch(`http://127.0.0.1:5000/notifications/student/${studentId}`, {
       method: "GET",
@@ -432,7 +459,34 @@ async function deleteNotification(notificationId) {
     console.error("Error deleting notification:", error);
   }
 }
+ async function deleteAllNotifications() {
+  const studentId = studentDetails.value?.id;
+  if (!studentId) {
+    toast.error("Student details not found. Please log in again.");
+    return { success: false };
+  }
+  const authStore = useAuthStore();
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/notifications/delete`, {
+      method: "DELETE",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+      student_id: studentId
+    })
+    });
 
+    if (response.ok) {
+      notifications.value = [];
+      } else {
+      console.error("Failed to delete notifications");
+    }
+  } catch (error) {
+    console.error("Error deleting notification:", error);
+  }
+}
 
 async function setReminder(driveId) {
   const studentId = studentDetails.value?.id;
@@ -512,7 +566,7 @@ async function applyForDrive(driveId) {
   authStore.stopLoading();
 }
   return {setStudentDetails,clearStudentDetails,studentDetails,studentsApplications,applications,hasAppliedToDrive,applyForDrive ,setReminder,studentRemindersList,
-    reminders,reminderActive ,fetchNotifications, notifications,markAsRead,markAllAsRead,deleteNotification};
+    reminders,reminderActive ,fetchNotifications, notifications,markAsRead,markAllAsRead,deleteNotification ,deleteAllNotifications};
 });
 
 export const useCountStore = defineStore('count', () => {

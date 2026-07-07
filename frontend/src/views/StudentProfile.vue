@@ -34,6 +34,13 @@
     <a v-if="student.cv_filename":href="`http://127.0.0.1:5000/static/uploads/cv/${student.cv_filename}`" target="_blank" class="btn btn-outline-primary rounded-pill px-4">
     View CV
   </a>
+  <button v-if="authStore.userRole === 'student'"
+    @click="triggerExport" 
+    :disabled="isLoading || !student.id"
+    class="btn rounded-pill btn-dark"
+  >
+    {{ isLoading ? 'Starting Export...' : 'Export History to CSV' }}
+  </button>
             </div>
           </div>
         </div>
@@ -206,6 +213,7 @@ const studentStore = useStudentStore();
 const student = ref(null);
 const contactError = ref('');
 const emailError = ref('');
+const isLoading = ref(false);
 let validationTimeout = null;
 
 function getInitials(fname, lname) {
@@ -389,6 +397,38 @@ async function handleDelete() {
   }
   authStore.stopLoading();
 }
+
+
+const triggerExport = async () => {
+  if (!student.value.id) {
+    console.error("Cannot export: Student ID is missing from the store.");
+    return;
+  }
+  isLoading.value = true;
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/export/csv/student/${student.value.id}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.auth_token}`
+      }
+    });
+    const data = await response.json();
+    if (response.status === 202) {
+      alert(data.message);
+    } else {
+      alert(data.message || "Something went wrong triggering the export.");
+    }
+  } catch (error) {
+    console.error("Error triggering CSV export:", error);
+    alert("Network error occurred.");
+  } finally {
+    isLoading.value = false;
+    studentStore.fetchNotifications();
+  }
+};
+
+
 
 onMounted(() => {
   fetchStudentProfile();

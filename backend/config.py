@@ -3,7 +3,6 @@ import os
 db = SQLAlchemy()
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 class Config:
-    UPLOAD_FOLDER = 'static/cvs'
     MAX_CONTENT_LENGTH = 5 * 1024 * 1024
     SECRET_KEY = '0957849db5550439a9b7b0e4227f43727a25da0eb2893996e4af4746bfaecf87'
     SQLALCHEMY_DATABASE_URI = 'sqlite:///Zentry.sqlite3'

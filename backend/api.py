@@ -1,7 +1,8 @@
 from tasks import *
 from extensions import cache
+import os
 from flask_restful import Resource
-from flask import jsonify , make_response, request,current_app
+from flask import abort, jsonify , make_response, request,current_app,send_from_directory
 from models import *
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -780,6 +781,8 @@ class CompanyProfile(Resource):
         }
         
         return make_response(jsonify(result), 200)
+    
+    @jwt_required()
     def put(self, company_id):
         company = Companies.query.filter_by(id=company_id).first()
         if not company:
@@ -821,9 +824,11 @@ def send_notification(status,app_id,feedback):
         company_name=application.drive.company.name,
         job_title=application.drive.position.title,
         new_status=status,
-        feedback=feedback
+        feedback=feedback,
+        ol_filename=application.ol_filename
     )
 class ApplicationsAPI(Resource):
+    @jwt_required()
     def get(self, student_id=None, company_id=None, application_id=None, drive_id=None):
         query = Applications.query
         if application_id:
@@ -861,7 +866,7 @@ class ApplicationsAPI(Resource):
             "ol_filename":app.ol_filename
         })
         return {"apps": result}, 200
-    
+    @jwt_required()
     def post(self):
         data=request.get_json()
         student_id=data.get('student_id')
@@ -894,7 +899,7 @@ class ApplicationsAPI(Resource):
         except Exception as e:
             db.session.rollback()
             return {"message": "Error occurred while saving the application"}, 500
-        
+    @jwt_required()    
     def put(self, app_id):
         data = request.form
         status = data.get('status')
@@ -926,6 +931,7 @@ class ApplicationsAPI(Resource):
         except Exception as e:
             db.session.rollback()
             return {"message": "An error occurred while updating the application"}, 500
+        
 def applications_notification(drive_id,company_id):
     drive=Drives.query.filter_by(id=drive_id).first()
     message=f"New application received in the drive {drive.title} for the position {drive.position.title}"
@@ -934,6 +940,7 @@ def applications_notification(drive_id,company_id):
     db.session.commit()
 
 class ReminderAPI(Resource):
+    @jwt_required()
     def get(self, student_id=None):
         result = []
         if student_id:
@@ -947,7 +954,7 @@ class ReminderAPI(Resource):
                 })
         return {'reminders': result}, 200
 
-
+    @jwt_required()
     def post(self):
         data=request.get_json()
         student_id = data.get('student_id')
@@ -996,6 +1003,7 @@ class Interviews(Resource):
                 'feedback':interview.feedback
             })
         return {'interviews': result}, 200
+    
     @jwt_required()
     def post(self):
         if current_user.role != 'company':
@@ -1052,6 +1060,7 @@ class Interviews(Resource):
             return make_response(jsonify({"message": "Failed to mark interview as complete", "error": str(e)}), 500)
 
 class Notifications(Resource):
+    @jwt_required()
     def get(self, studentId=None, companyId=None):
         result = []
         try:
@@ -1087,6 +1096,7 @@ class Notifications(Resource):
             return make_response(jsonify({"message": "Failed to fetch notifications", "error": str(e)}), 500)
         return make_response(jsonify({"notifications": result}), 200)
     
+    @jwt_required()
     def put(self):
         data=request.get_json()
         student_id=data.get('student_id')
@@ -1110,18 +1120,48 @@ class Notifications(Resource):
             db.session.rollback()
             return {"message": "An error occurred while updating the notification"}, 500
         
+    @jwt_required()    
     def delete(self):
         data=request.get_json()
         notification_id=data.get('id')
+        student_id=data.get('student_id')
+        company_id=data.get('company_id')
         try:
-            notification_obj=Notification.query.filter_by(id=notification_id).first()
-            db.session.delete(notification_obj)
+            if notification_id:
+                notification_obj=Notification.query.filter_by(id=notification_id).first()
+                db.session.delete(notification_obj)
+            elif student_id:
+                notification_obj=Notification.query.filter_by(student_id=student_id).all()
+                for notification in notification_obj:
+                    db.session.delete(notification)
+            elif company_id:
+                notification_obj=Notification.query.filter_by(company_id=company_id,student_id=None).all()
+                for notification in notification_obj:
+                    db.session.delete(notification)
             db.session.commit()
-            return {"message": f"Successfully deleted notification"}, 200
+            return {"message": f"Successfully deleted notifications"}, 200
         except Exception as e:
             db.session.rollback()
             return {"message": "An error occurred while deleting the notification"}, 500
         
+class CSVExportAPI(Resource):
+    @jwt_required()
+    def post(self, user_id=None,drive_id=None):
+        if user_id:
+            export_history_csv.delay(user_id)
+        if drive_id:
+            export_applications_csv.delay(drive_id)
+        return {"message": "Export started. You will be notified when the CSV is ready."}, 202
 
-
+class DownloadCSVAPI(Resource):
+    @jwt_required()
+    def get(self, filename):
+        if '/' in filename or '\\' in filename:
+            abort(400, description="Invalid filename.")
+        directory = current_app.config['UPLOAD_FOLDER']
+        
+        try:
+            return send_from_directory(directory, filename, as_attachment=True)
+        except FileNotFoundError:
+            abort(404, description="File not found. It may have been deleted.")
 

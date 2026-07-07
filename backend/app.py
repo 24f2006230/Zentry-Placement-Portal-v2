@@ -28,6 +28,14 @@ def celery_init_app(app):
         'task': 'tasks.send_interview_reminder_email',
         'schedule': crontab(hour=8, minute=0),
     },
+    'send-monthly-admin-report': {
+            'task': 'tasks.send_monthly_admin_report',
+            'schedule': crontab(day_of_month='1', hour=9, minute=0),
+        },
+    'cleanup-old-csv-exports': {
+            'task': 'tasks.clean_old_csv_files',
+            'schedule': crontab(hour=2, minute=0), 
+        },
 }
 
     class ContextTask(celery.Task):
@@ -44,7 +52,11 @@ def create_app():
     app.debug=True
     app.config.from_object(Config)
     app.extensions["celery"] = celery_init_app(app)
-    CORS(app, resources={r"/*": {"origins": "http://localhost:5173"}})
+    CORS(app, 
+     resources={r"/*": {"origins": "http://localhost:5173"}}, 
+     allow_headers=["Content-Type", "Authorization"], 
+     supports_credentials=True
+)
     api = Api(app)
     db.init_app(app)
     app.app_context().push()
@@ -83,6 +95,8 @@ api.add_resource(ApplicationsAPI ,'/applications/<int:app_id>/status','/applicat
 api.add_resource(ReminderAPI,'/reminders/set','/reminders/<int:student_id>')
 api.add_resource(Interviews,'/interview/schedule','/interview/scheduled','/interview/complete')
 api.add_resource(Notifications,'/notifications/student/<int:studentId>','/notifications/company/<int:companyId>','/notifications/read','/notifications/delete')
+api.add_resource(CSVExportAPI, '/export/csv/student/<int:user_id>','/export/csv/drive/<int:drive_id>')
+api.add_resource(DownloadCSVAPI, '/download/<string:filename>')
 
 @app.route('/test-celery')
 def test_celery():

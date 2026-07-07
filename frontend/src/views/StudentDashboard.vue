@@ -34,6 +34,36 @@ const unreadCount = computed(() => {
   return notifications.value.filter(n => !n.is_read).length
 })
 
+const downloadCsv = async (message) => {
+  const parts = message.split('File: ');
+  if (parts.length < 2) return; 
+  
+  const filename = parts[1].trim();
+
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/download/${filename}`, {
+      method: 'GET',
+      headers:{'Authorization': `Bearer ${authStore.auth_token}`}
+    });
+    if (!response.ok) {
+      throw new Error("Failed to download file. It may have expired.");
+    }
+    const blob = await response.blob();
+    const downloadUrl = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.URL.revokeObjectURL(downloadUrl);
+
+  } catch (error) {
+    console.error("Download error:", error);
+    alert("Could not download the file.");
+  }
+};
+
 function logout(){
   authStore.clearUser();
   studentStore.clearStudentDetails();
@@ -154,6 +184,13 @@ const formatDate = (dateString) => {
     <span :class="notification.is_read ? 'text-muted' : 'text-dark fw-medium'">
       {{ notification.message }}
     </span>
+    <button
+      v-if="notification.message.includes('.csv')" 
+      @click.prevent="downloadCsv(notification.message)"
+      class="btn btn-sm btn-success mt-2"
+      download
+    ><i class="bi bi-download"></i>
+    </button>
     
   </div>
   <div 
@@ -186,13 +223,20 @@ const formatDate = (dateString) => {
           </div>
         </div>
       </div>
-      <div v-if="unreadCount > 0" class="modal-footer justify-content-center p-3 bg-light border-top-0">
-        <button 
+      <div v-if="notifications.length > 0" class="modal-footer justify-content-center p-3 bg-light border-top-0">
+        <button v-if="unreadCount > 0" 
           type="button" 
           class="btn btn-outline-primary btn-sm w-100 rounded-pill" 
           @click="studentStore.markAllAsRead()"
         >
           Mark all as read
+        </button>
+        <button v-if="unreadCount === 0" 
+          type="button" 
+          class="btn btn-outline-primary btn-sm w-100 rounded-pill" 
+          @click="studentStore.deleteAllNotifications()"
+        >
+          Delete all notifications
         </button>
       </div>
 
