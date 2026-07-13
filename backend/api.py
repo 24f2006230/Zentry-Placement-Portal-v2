@@ -7,9 +7,9 @@ from models import *
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
 from flask_jwt_extended import create_access_token, jwt_required,  current_user ,get_jwt_identity
-from datetime import datetime
 import re
 import os
+from datetime import datetime
 
 ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx'}
 
@@ -34,6 +34,7 @@ class Validation(Resource):
         website = data.get('website')
         current_company_id = data.get('current_company_id')
         current_student_id = data.get('current_student_id')
+        dob_str=data.get('dob')
 
         message = {}
 
@@ -48,20 +49,23 @@ class Validation(Resource):
                 message["emailError"] = "Please enter a valid email address"
             else:
                 student_email_query = Students.query.filter_by(email=email)
+                company_email_query = Companies.query.filter_by(email=email)
                 if current_student_id:
                     student_email_query = student_email_query.filter(Students.id != current_student_id)
                 
-                if student_email_query.first():
+                if student_email_query.first() or company_email_query.first():
                     message["emailError"] = "Email already exists"
         if cemail:
             if not re.match(r'^[^@\s]+@[^@\s]+\.[^@\s]+$', cemail):
                 message["emailError"] = "Please enter a valid email address"
             else:
                 company_email_query = Companies.query.filter_by(email=cemail)
+                student_email_query = Students.query.filter_by(email=cemail)
                 if current_company_id:
                     company_email_query = company_email_query.filter(Companies.id != current_company_id)
-                if company_email_query.first():
+                if company_email_query.first() or student_email_query.first():
                     message["emailError"] = "Email already exists"
+                
         if contact:
             if not re.match(r'^\d{10}$', contact):
                 message["contactError"] = "Please enter a valid 10-digit contact number"
@@ -89,6 +93,15 @@ class Validation(Resource):
             
             if comp_website_query.first():
                 message["websiteError"] = "Website already exists"
+        
+        dob_str = data.get('dob')
+        if dob_str:
+            dob = datetime.strptime(dob_str, '%Y-%m-%d').date()
+            if dob > datetime.today().date():
+                message["dobError"] = "Date of birth cannot be in the future"
+            age = (datetime.today().date() - dob).days / 365.25
+            if age < 15 or age > 80:
+                message["dobError"] ="Please enter a valid age (15-80)"
 
         return make_response(jsonify(message), 200)
     

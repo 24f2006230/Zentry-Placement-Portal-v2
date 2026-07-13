@@ -36,9 +36,9 @@ const route=useRoute();
   <li v-if="route.name==='drive-info'" class="nav-item">
     <RouterLink class="nav-link" active-class="active":to="{ name: 'drive-info', params: { id: route.params.id } }">Drive Info</RouterLink>
   </li>
-  <li v-if="route.name==='drive-applications'" class="nav-item">:to="{ name: 'drive-applications', params: { id: route.params.id } }">Applications</RouterLink>
+  <li v-if="route.name==='drive-applications'" class="nav-item">
+    <RouterLink class="nav-link" active-class="active":to="{ name: 'drive-applications', params: { id: route.params.id } }">Applications</RouterLink>
   </li>
-    <RouterLink class="nav-link" active-class="active"
   <li v-if="$route.path==='/company-dashboard/closed'" class="nav-item">
     <RouterLink class="nav-link" active-class="active":to="{ name: 'drives-closed', params: { id: route.params.id } }">Closed Drives</RouterLink>
   </li>

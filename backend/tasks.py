@@ -12,6 +12,7 @@ import time
 from celery import current_app, shared_task
 from datetime import datetime,timedelta
 import csv
+from extensions import cache
 
 @shared_task
 def send_status_update_email(student_email, student_name, company_name, job_title, new_status, feedback,ol_filename=None):
@@ -432,3 +433,19 @@ def clean_old_csv_files(days_old=7):
                         print(f"Error deleting {file_path}: {str(e)}")
                         
     return f"Cleanup complete: Deleted {deleted_count} old CSV files."
+
+@shared_task(ignore_result=True)
+def closeDrives():
+    current_date=datetime.today().date()
+    drives=Drives.query.filter(Drives.status_of_drive != 'closed').all()
+    for drive in drives:
+        if drive.deadline<=current_date:
+            drive.status_of_drive='closed'
+            cache.delete('/admin/drives')
+            cache.delete(f'/drives/active/{drive.company_id}')
+            cache.delete(f'/drives/upcoming/{drive.company_id}')
+            cache.delete(f'/drives/closed/{drive.company_id}')
+            cache.delete(f'/drive/{drive.id}')
+    db.session.commit()
+    
+        

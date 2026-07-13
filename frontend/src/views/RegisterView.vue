@@ -20,7 +20,9 @@ const hrname = ref('');
 const password = ref('');
 const passwordError = ref('');
 const usernameError = ref('');
+const dobError = ref('');
 const emailError = ref('');
+const cemailError = ref('');
 const contactError = ref('');
 const websiteError = ref('');
 const authStore=useAuthStore();
@@ -46,9 +48,10 @@ function Validation() {
 
   if (!username.value) usernameError.value = '';
   if (!email.value) emailError.value = '';
+  if (!cemail.value) emailError.value = '';
   if (!contact.value) contactError.value = '';
   if (!website.value) websiteError.value = '';
-
+  if (!dob.value) dobError.value = '';
 
   validationTimeout = setTimeout(async () => {
     if (!username.value && !email.value && !contact.value) return;
@@ -62,7 +65,8 @@ function Validation() {
           email: email.value,
           cemail: cemail.value,
           contact: contact.value,
-          website: website.value
+          website: website.value,
+          dob: dob.value
         })
       });
 
@@ -71,8 +75,10 @@ function Validation() {
       if (response.ok) {
         usernameError.value = data.usernameError || '';
         emailError.value = data.emailError || '';
+        cemailError.value = data.cemailError || '';
         contactError.value = data.contactError || '';
         websiteError.value = data.websiteError || '';
+        dobError.value = data.dobError || '';
       }
     } catch (error) {
       console.error("Validation failed:", error);
@@ -98,7 +104,7 @@ async function registerStudent() {
     alert('Password must be at least 6 characters long and contain at least one letter, one number, and one special character.');
     return;
   }
-  if (usernameError.value=="Username already exists" || emailError.value || contactError.value) {
+  if (usernameError.value=="Username already exists" || emailError.value || contactError.value || dobError.value) {
     alert('Please fix the validation errors before submitting.');
     return;
   }
@@ -138,11 +144,11 @@ async function registerCompany() {
     alert('Password must be at least 6 characters long and contain at least one letter, one number, and one special character.');
     return;
   }
-  if (username.value === '' || companyName.value === '' || hrname.value === '' || contact.value === '' || website.value === '' || industry.value === '' || password.value === '') {
+  if (username.value === '' || companyName.value === '' || hrname.value === '' || contact.value === '' || website.value === '' || industry.value === '' || password.value === ''|| cemail.value) {
     alert('Please fill in all fields.');
     return;
   }
-   if (usernameError.value=="Username already exists" || websiteError.value || contactError.value) {
+   if (usernameError.value=="Username already exists" || websiteError.value || contactError.value || cemailError.value) {
     alert('Please fix the validation errors before submitting.');
     return;
   }
@@ -221,7 +227,8 @@ async function registerCompany() {
         </div>
         <div class="form-group mb-3">
             <label for="dob" class="mb-1">Date of Birth:</label>
-            <input type="date" class="form-control" v-model="dob" required>
+            <input type="date" class="form-control" @input="Validation()" v-model="dob" required>
+            <div v-if="dobError" class="text-danger mt-1">{{ dobError }}</div>
         </div>
         <div class="form-group mb-3">
             <label for="email" class="mb-1">Email:</label>

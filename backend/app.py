@@ -36,6 +36,10 @@ def celery_init_app(app):
             'task': 'tasks.clean_old_csv_files',
             'schedule': crontab(hour=2, minute=0), 
         },
+    'close_drives_with_deadlines_crossed': {
+            'task': 'closeDrives',
+            'schedule': crontab(hour=0, minute=0), 
+        },
 }
 
     class ContextTask(celery.Task):

@@ -1,5 +1,7 @@
 from flask_sqlalchemy import SQLAlchemy
 import os
+from datetime import timedelta
+
 db = SQLAlchemy()
 BASE_DIR = os.path.abspath(os.path.dirname(__file__))
 class Config:
@@ -13,3 +15,4 @@ class Config:
     CACHE_TYPE = 'RedisCache'
     CACHE_REDIS_URL = 'redis://127.0.0.1:6379/0'
     CACHE_DEFAULT_TIMEOUT = 300
+    JWT_ACCESS_TOKEN_EXPIRES = timedelta(days=1)
