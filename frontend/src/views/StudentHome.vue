@@ -1,5 +1,5 @@
 <script setup>
-import {ref , onMounted} from 'vue';
+import {ref , onMounted,computed} from 'vue';
 import DrivesList from '@/components/drives-list.vue';
 import { useStudentStore , useDriveStore ,useAuthStore } from '@/stores/auth';
 import { useRoute , useRouter } from 'vue-router';
@@ -12,6 +12,7 @@ const router=useRouter();
 const upcomingDrives = ref([]);
 const backurlname=['driveinfo']
 const dashRoute=['student-home']
+const selectedPosition = ref('');
 
 const loadActiveDrives = async () => {
   const response = await fetch("http://127.0.0.1:5000/drives/active",{
@@ -43,19 +44,34 @@ const confirmAndApply = (driveId) => {
     studentStore.applyForDrive(driveId);
   }
 };
-
-
+const filteredDrivesListA = computed(() => {
+  if (!selectedPosition.value) {
+    return activeDrives.value;
+  }
+  return  activeDrives.value.filter(drive => drive.job_title === selectedPosition.value);
+});
+const filteredDrivesListU = computed(() => {
+  if (!selectedPosition.value) {
+    return upcomingDrives.value;
+  }
+  return  upcomingDrives.value.filter(drive => drive.job_title === selectedPosition.value);
+});
 
 onMounted(async() => {
   await loadActiveDrives();
   await loadUpcomingDrives();
   await studentStore.studentsApplications();
   await studentStore.reminders();
+  try {
+    await authStore.fetchPositions();
+  } catch (e) {
+    console.error("Failed to fetch positions for dropdown", e);
+  }
 })
 
 </script>
 <template>
-  <div class="container-fluid bg-light p-4 m-0">
+  <div class="container-fluid min-vh-100 bg-light p-2 p-md-4 m-0">
     <div class="d-flex justify-content">
     <h2 class="text-start fw-light mt-2 mb-2">
       Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS'">{{ studentStore.studentDetails?.fname }}</span>
@@ -71,8 +87,20 @@ onMounted(async() => {
     <hr>
     <div v-if="dashRoute.includes($route.name)">
     <div class="container-fluid mb-5">
-      <h2 class="fs-4 fw-semibold mb-3 text-dark ms-1">Active Drives</h2>
-      <DrivesList :drives="activeDrives">
+      <div class="d-flex justify-content-between align-items-end mb-3 ms-1">
+  
+  <h2 class="fw-semibold text-dark mb-0">Active Drives</h2>
+  <div class="w-25">
+    <label for="positionFilter" class="form-label fw-bold">Filter Position:</label>
+    <select id="positionFilter" class="form-select" v-model="selectedPosition">
+      <option value="">All Positions</option>
+      <option v-for="pos in authStore.positions" :key="pos.job_title" :value="pos.job_title">
+        {{ pos.job_title }}
+      </option>
+    </select>
+  </div>
+
+</div> <DrivesList :drives="filteredDrivesListA">
         <template #actions="{ drive }">
           <div class="d-flex align-items-center gap-2 m-0 flex-wrap">
             <button
@@ -85,7 +113,8 @@ onMounted(async() => {
             <button 
       v-if="studentStore.hasAppliedToDrive(drive.id)" 
       disabled
-      class="btn btn-secondary rounded-pill px-5"
+      class="btn btn-secondary rounded-pill"
+      style="min-width: 90px;"
     >
       Applied
     </button>
@@ -93,7 +122,8 @@ onMounted(async() => {
     <button 
       v-else
       @click="confirmAndApply(drive.id)"
-      class="btn btn-success rounded-pill px-5"
+      class="btn btn-success rounded-pill"
+      style="min-width: 90px;"
     >
       Apply
     </button>
@@ -109,8 +139,10 @@ onMounted(async() => {
     </div>
 <hr>
     <div class="container-fluid mb-4">
-      <h2 class="fs-4 fw-semibold mb-3 text-dark ms-1">Upcoming Drives</h2>
-      <DrivesList :drives="upcomingDrives">
+  <div class="d-flex justify-content-between align-items-end mb-3 ms-1">
+    <h2 class="fw-semibold text-dark mb-0">Upcoming Drives</h2>
+    </div>
+      <DrivesList :drives="filteredDrivesListU">
         <template #actions="{ drive }">
           <div class="d-flex align-items-center gap-2 m-0 flex-wrap">
             <button
@@ -120,10 +152,10 @@ onMounted(async() => {
             >
               Info
             </button>
-            <button v-if="studentStore.reminderActive(drive.id)" disabled class="btn btn-sm btn-outline-secondary rounded-pill px-5">
+            <button v-if="studentStore.reminderActive(drive.id)" disabled class="btn btn-sm btn-outline-secondary rounded-pill "style="min-width: 120px;">
               Reminder Active
             </button>
-            <button v-else @click="studentStore.setReminder(drive.id)"class="btn btn-outline-primary rounded-pill px-5">
+            <button v-else @click="studentStore.setReminder(drive.id)"class="btn btn-outline-primary rounded-pill "style="min-width: 100px;">
               Set Reminder
             </button>
             <span v-if="studentStore.reminderActive(drive.id)" class="text-success ms-2" title="Reminder Active">

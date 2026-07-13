@@ -192,6 +192,10 @@ const editForm = ref({
 });
 
 const handleSave = async () => {
+  if (contactError.value || websiteError.value || emailError.value) {
+    toast.error("Please fix the validation errors before saving.");
+    return;
+  }
   authStore.startLoading();
   try {
     const response = await fetch(`http://127.0.0.1:5000/company/profile/update/${route.params.id}`, {
@@ -229,7 +233,8 @@ const resetEditForm = () => {
     contact: company.value.contact || '',
     email: company.value.email || '',
     industry: company.value.industry || '',
-    website: company.value.website || ''
+    website: company.value.website || '',
+    job_posting_status: company.value.job_posting_status || ''
   };
   contactError.value = '';
   websiteError.value = '';
@@ -264,8 +269,9 @@ async function fetchCompanyProfile() {
         contact: company.value.contact || '',
         email: company.value.email || '',
         industry: company.value.industry || '',
-        website: company.value.website || ''
-      }; 
+        website: company.value.website || '',
+        job_posting_status: company.value.job_posting_status || ''
+      };
 } else {
   toast.error("Failed to load company profile");
 }

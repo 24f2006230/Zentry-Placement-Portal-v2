@@ -1,14 +1,24 @@
 <script setup>
 import { useCompanyStore } from '@/stores/auth';
-import { useRoute } from 'vue-router';
+import { useRouter,useRoute } from 'vue-router';
 const companyStore=useCompanyStore();
+const router=useRouter();
 const route=useRoute();
+
 </script>
 <template>
-       <div class="container-fluid min-vh-100 bg-light p-4 m-0">
-        <h2 class=" text-start fw-light mt-4 mb-3">
-  Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS">{{ companyStore.companyDetails?.company?.name }}</span>
-</h2>
+       <div class="container-fluid min-vh-100 bg-light p-2 p-md-4 m-0">
+        <div class="d-flex justify-content">
+        <h2 class=" text-start fw-light mb-3">
+  Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS">{{ companyStore.companyDetails?.company?.name }}</span></h2>
+  <button v-if="$route.path !== '/company-dashboard/closed'"
+        type="button"
+        @click="router.push('/company-dashboard/closed')"
+        class="btn ms-auto rounded-pill btn-dark"
+      >
+        Closed Drives
+      </button>
+      </div>
         
     <ul class="nav nav-tabs justify-content-md-center flex-nowrap overflow-x-auto pb-1">
   <li class="nav-item">
@@ -28,6 +38,9 @@ const route=useRoute();
   </li>
   <li v-if="route.name==='drive-applications'" class="nav-item">
     <RouterLink class="nav-link" active-class="active">Applications</RouterLink>
+  </li>
+  <li v-if="$route.path==='/company-dashboard/closed'" class="nav-item">
+    <RouterLink class="nav-link" active-class="active">Closed Drives</RouterLink>
   </li>
 </ul>
 <div>

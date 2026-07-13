@@ -181,7 +181,7 @@
               </div>
               <div class="mb-3">
                 <label for="cvUpload" class="form-label text-muted small fw-medium mb-1">Upload CV (PDF, DOCX)</label>
-                <input type="file" id="cvUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx" required>
+                <input type="file" id="cvUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx">
                 <p v-if="student?.cv_filename" class="form-text text-muted mb-0 mt-1">
                   Current File: {{ student.cv_filename }}
                 </p>

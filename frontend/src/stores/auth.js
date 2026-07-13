@@ -8,6 +8,7 @@ export const useAuthStore = defineStore('auth', () => {
   const approval_status = ref(localStorage.getItem('approval_status') || null)
   const blacklisted = ref(localStorage.getItem('blacklisted') || null)
   const isAuthenticated = computed(() => auth_token.value!=null)
+  const positions = ref([]);
 
   const loading = ref(false)
 
@@ -44,8 +45,22 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('blacklisted')
   }
 
+  async function fetchPositions() {
+    
+  try {
+    const response = await fetch('http://127.0.0.1:5000/positions', {
+      headers: { 'Authorization': `Bearer ${auth_token.value}` }
+    });
+    if (response.ok) {
+      const data = await response.json();
+      positions.value = data.data;
+    }
+  } catch (e) {
+    console.error(e);
+  }
+}
 
-  return { auth_token, userRole, isAuthenticated, setUser, clearUser , approval_status ,startLoading,stopLoading ,loading,blacklisted}
+  return { auth_token, userRole, isAuthenticated, setUser, clearUser , approval_status ,startLoading,stopLoading ,loading,blacklisted ,fetchPositions ,positions}
 })
 
 export const useCompanyStore = defineStore('company', () => {
@@ -240,6 +255,7 @@ async function deleteAllNotifications() {
 
 export const useDriveStore = defineStore('drive', () => {
   const drives = ref([]);
+  const drive = ref([]);
   const authStore = useAuthStore();
 
   async function loadDrivesByStatus(status,company_id) {
@@ -258,9 +274,28 @@ export const useDriveStore = defineStore('drive', () => {
     } catch (error) {
       console.error("Error fetching drives:", error);
       drives.value = [];
+    }}
+    
+    async function loadDrive(drive_id) {
+    try {
+      const response = await fetch(`http://127.0.0.1:5000/drive/${drive_id}`, {
+        headers: {
+          'Authorization': `Bearer ${authStore.auth_token}`
+        }
+      });
+      if (response.ok) {
+        const data = await response.json();
+        drive.value = data.drive;
+      } else {
+        drives.value = [];
+      }
+    } catch (error) {
+      console.error("Error fetching drives:", error);
+      drive.value = [];
     }
   }
-  return { drives, loadDrivesByStatus };
+  return { drives, loadDrivesByStatus, loadDrive ,drive };
+
 });
 
 export const useStudentStore = defineStore('student', () => {

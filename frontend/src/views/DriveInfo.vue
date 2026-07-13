@@ -21,7 +21,8 @@ const authStore=useAuthStore();
 
 onMounted (async () => {
   console.log('DriveInfo component mounted with route params:', route.params);
-    const driveId=route.params.id;
+  const driveId=route.params.id;
+  
 try {
       const response = await fetch(`http://127.0.0.1:5000/drive/${driveId}`, {
         headers: {

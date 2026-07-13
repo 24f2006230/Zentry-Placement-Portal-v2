@@ -20,7 +20,7 @@ defineProps({
 
 </script>
 <template>
-<div class="container mt-5 mb-5">
+<div class="mt-4 mb-5">
   <h3 class="mb-3" v-if="authStore.userRole === 'admin'">Drives waiting for approval</h3>
   
   <div class="card border-dark shadow-sm overflow-hidden">
@@ -35,6 +35,7 @@ defineProps({
               <th scope="col" class="py-3 text-muted">Deadline</th>
               <th scope="col" class="py-3 text-muted">Position</th>
               <th scope="col" class="py-3 text-muted">Eligibility</th>
+              <slot name="status"></slot>
               <th scope="col" class="pe-4 py-3 text-end text-muted">Actions</th>
             </tr>
           </thead>
@@ -47,6 +48,7 @@ defineProps({
                 <td class="text-muted">{{ drive.deadline }}</td>
                 <td class="text-muted">{{ drive.job_title }}</td>
                 <td class="text-muted">{{ drive.eligibility_criteria }}</td>
+                <slot name="statusValue" :drive="drive"></slot>
                 <td class="pe-4">
                   <div class="d-flex justify-content-end align-items-center gap-2">
                     <slot name="actions" :drive="drive"></slot>

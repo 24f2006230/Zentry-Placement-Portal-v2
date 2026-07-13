@@ -5,7 +5,6 @@ import { useAuthStore } from '@/stores/auth.js';
 import { toast } from 'vue3-toastify'
 
 const authStore = useAuthStore();
-
 const route = useRoute();
 const router = useRouter();
 
@@ -19,14 +18,14 @@ const skills = ref('');
 const job_title = ref('');
 const job_description = ref('');
 const salary_range = ref('');
-const positions = ref([]);
+const status_of_drive = ref('');
 const new_job_title = ref('');
 
 const driveId = computed(() => route.params.id);
 const isEdit = computed(() => !!driveId.value);
 
 onMounted(async () => {
-  await fetchPositions();
+  await authStore.fetchPositions();
 
   if (isEdit.value) {
     try {
@@ -60,7 +59,7 @@ onMounted(async () => {
 });
 
 const dateError = computed(() => {
-  if (!isEdit)
+  if (!isEdit.value)
   {if (!start_date.value || !deadline.value) return null
 
   const start = new Date(start_date.value)
@@ -77,7 +76,7 @@ const dateError = computed(() => {
   }
 
   return null
-}if(isEdit){
+}if(isEdit.value){
   if (!start_date.value || !deadline.value) return null
 
   const start = new Date(start_date.value)
@@ -196,6 +195,35 @@ async function deleteDrive() {
   }
   authStore.stopLoading()
 }
+async function closeDrive() {
+  if (!confirm("Are you absolutely sure you want to close this recruitment drive? (This action cannot be undone)")) return;
+  authStore.startLoading()
+  const final_job_title = job_title.value ? job_title.value : new_job_title.value;
+  try {
+    const response = await fetch(`http://127.0.0.1:5000/drive/${driveId.value}/update`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({
+        "job_title": final_job_title,
+        "job_description": job_description.value,
+        "status_of_drive": "closed"
+      })
+    });
+
+    if (response.ok) {
+      toast.success("Drive closed successfully.");
+      router.push('/company-dashboard/active');
+    } else {
+      toast.error("Failed to close drive entry.");
+    }
+  } catch (e) {
+    console.error(e);
+  }
+  authStore.stopLoading()
+}
 
 function resetForm() {
   title.value = '';
@@ -211,23 +239,11 @@ function resetForm() {
   new_job_title.value = '';
 }
 
-async function fetchPositions() {
-  try {
-    const response = await fetch('http://127.0.0.1:5000/positions', {
-      headers: { 'Authorization': `Bearer ${authStore.auth_token}` }
-    });
-    if (response.ok) {
-      const data = await response.json();
-      positions.value = data.data;
-    }
-  } catch (e) {
-    console.error(e);
-  }
-}
+
 </script>
 
 <template>
-  <div class="container mt-4 mb-5 col-12 col-lg-10 col-xl-8 mx-auto">
+  <div class="min-vh-100 bg-light p-2 p-md-4 m-0">
     <h2 v-if="!isEdit" class="mb-4">Create Drive</h2>
     <h2 v-if="isEdit" class="mb-4">Edit Drive</h2>
 
@@ -248,7 +264,7 @@ async function fetchPositions() {
         <select class="form-control" v-model="job_title">
           <option value="">-- Clear selection / Create New --</option>
           <option 
-            v-for="job_position in positions" 
+            v-for="job_position in authStore.positions" 
             :key="job_position.id" 
             :value="job_position.job_title"
           >
@@ -281,12 +297,11 @@ async function fetchPositions() {
         <label for="drivedate" class="form-label fw-bold">Start Date</label>
         <input type="date" class="form-control" v-model="start_date" :disabled="isEdit">
       </div>
-
       <div class="col-12 col-md-6">
         <label for="drivedeadline" class="form-label fw-bold">Deadline</label>
         <input type="date" class="form-control" v-model="deadline">
       </div>
-      <p v-if="dateError && !isEdit" style="color: red; font-weight: bold;">
+      <p v-if="dateError && !isEdit.value" style="color: red; font-weight: bold;">
       {{ dateError }}
     </p>
 
@@ -337,6 +352,14 @@ async function fetchPositions() {
           class="btn btn-danger btn-lg px-4"
         >
           Delete Drive
+        </button>
+        <button 
+          v-if="isEdit" 
+          type="button" 
+          @click="closeDrive" 
+          class="btn btn-secondary btn-lg px-4"
+        >
+          Close Drive
         </button>
       </div>
     </div>

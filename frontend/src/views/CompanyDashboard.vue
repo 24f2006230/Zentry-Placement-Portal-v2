@@ -79,7 +79,7 @@ const formatDate = (dateString) => {
 };
 </script>
 <template>
-<div class="container-fluid min-vh-100 bg-light p-4 m-0">
+<div class="container-fluid min-vh-100 bg-light p-2 p-md-4 m-0">
     <div class="app-layout">
     <nav class="navbar navbar-expand-lg bg-dark" data-bs-theme="dark">
       <div class="container-fluid">
@@ -123,7 +123,7 @@ const formatDate = (dateString) => {
 </div>
 </nav>
     </div>
-<div class="container-fluid min-vh-100 bg-light p-4 m-0"> 
+<div class="mt-3 mt-md-4"> 
     
 <RouterView v-slot="{ Component }">
     <transition name="fade" mode="out-in">

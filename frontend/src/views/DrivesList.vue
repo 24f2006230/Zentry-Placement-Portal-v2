@@ -1,11 +1,12 @@
 <script setup>
-import {onMounted, ref} from 'vue';
+import {onMounted,computed, ref} from 'vue';
 import { useAuthStore } from '@/stores/auth';
 import { toast } from 'vue3-toastify'
 import { useRouter } from 'vue-router'
 const authStore=useAuthStore();
 const DrivesList=ref([])
 const router=useRouter();
+const selectedPosition = ref('');
 
 async function loadDrivesList(){
     const response= await fetch('http://127.0.0.1:5000/admin/drives',{
@@ -17,9 +18,20 @@ async function loadDrivesList(){
         DrivesList.value=data.drives;
     }
 }
+const filteredDrivesList = computed(() => {
+  if (!selectedPosition.value) {
+    return DrivesList.value;
+  }
+  return DrivesList.value.filter(drive => drive.job_title === selectedPosition.value);
+});
 
 onMounted (async () => {
     await loadDrivesList();
+    try {
+    await authStore.fetchPositions();
+  } catch (e) {
+    console.error("Failed to fetch positions for dropdown", e);
+  }
 })
 </script>
 
@@ -31,7 +43,17 @@ onMounted (async () => {
   </button>
   </div>
    <div v-if="$route.path === '/admin-dashboard/view/drives'" class="container mt-4 mb-5">
-    <h2>All Drives</h2>
+    <div class="d-flex justify-content">
+    <h2>All Drives</h2><div class="mb-3 w-25 ms-auto">
+  <label for="positionFilter" class="form-label fw-bold">Select Position:</label>
+  <select id="positionFilter" class="form-select" v-model="selectedPosition">
+    <option value="">All Positions</option>
+    <option v-for="pos in authStore.positions" :key="pos.job_title" :value="pos.job_title">
+  {{ pos.job_title }}
+</option>
+  </select>
+</div>
+</div>
   <div class="card border-dark shadow-sm overflow-hidden">
     <div class="card-body p-0">
       <div class="table-responsive">
@@ -47,7 +69,7 @@ onMounted (async () => {
             </tr>
           </thead>
           <tbody class="border-top-0">
-            <tr v-for="drive in DrivesList" :key="drive.id">
+            <tr v-for="drive in filteredDrivesList" :key="drive.id">
               <td class="ps-4 fw-semibold text-dark">
                 {{ drive.title }}
               </td>
@@ -74,7 +96,7 @@ onMounted (async () => {
                 </div>
               </td>
             </tr>
-            <tr v-if="!DrivesList || DrivesList.length === 0">
+            <tr v-if="!filteredDrivesList || filteredDrivesList.length === 0">
               <td colspan="5" class="text-center text-muted py-5">
                 <i class="bi bi-briefcase fs-4 d-block mb-2"></i>
                 No drives found.

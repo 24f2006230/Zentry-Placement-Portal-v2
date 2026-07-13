@@ -9,7 +9,6 @@ import { useRouter } from 'vue-router';
 const driveStore = useDriveStore();
 const router=useRouter();
 const companyStore=useCompanyStore();
-const id=companyStore.companyDetails?.company?.id
 
 onMounted(() => {
   const existingId = companyStore.companyDetails?.company?.id
@@ -19,12 +18,10 @@ onMounted(() => {
   }
 })
 watch(
-  // We add .company.id to correctly dig into the nested object
   () => companyStore.companyDetails?.company?.id,
   (newId) => {
     if (newId) {
       console.log("Successfully found the ID:", newId);
-      // Now this will fire with the correct ID!
       driveStore.loadDrivesByStatus('active', newId);
     }
   }
@@ -32,7 +29,7 @@ watch(
 </script>
 
 <template>
-<div class="container-fluid min-vh-100 bg-light p-4 m-0">
+<div class="w-100 m-0">
 <DrivesList :drives="driveStore.drives">
     <template #actions="{ drive }">
       <div class="d-flex gap-2 m-0 flex-wrap">

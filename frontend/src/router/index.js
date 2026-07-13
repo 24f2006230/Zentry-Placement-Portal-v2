@@ -114,6 +114,10 @@ const router = createRouter({
       {
       path: 'create-drive',
       component: () => import('../views/CreateDrive.vue')
+      },
+      {
+      path: 'closed',
+      component: () => import('../components/CompanyClosedDrives.vue'),
       }
     ]
   },

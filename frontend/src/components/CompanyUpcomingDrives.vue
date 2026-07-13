@@ -51,6 +51,19 @@ watch(
 
 <template>
   <DrivesList :drives="driveStore.drives">
+     <template #status>
+      <th scope="col" class="py-3 text-muted">Approval Status</th>
+     </template>
+     <template #statusValue="{drive}">
+      <td>
+        <span class="badge rounded-pill px-3 py-2 text-capitalize"
+                      :class="{'bg-secondary': drive.approval_status === 'pending',
+                      'bg-success': drive.approval_status === 'approved',
+                      'bg-danger': drive.approval_status==='rejected'}">
+                  {{ drive.approval_status }}
+                </span>
+      </td>
+     </template>
     <template #actions="{drive}">
       <div class="d-flex gap-2 m-0 flex-wrap">
         <button 

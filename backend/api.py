@@ -16,6 +16,14 @@ ALLOWED_EXTENSIONS = {'pdf', 'doc', 'docx'}
 def allowed_file(filename):
     return '.' in filename and filename.rsplit('.', 1)[1].lower() in ALLOWED_EXTENSIONS
 
+
+def get_url_cache_key():
+    path = request.path
+    query_args = request.query_string.decode('utf-8') 
+    if query_args:
+        return f"{path}?{query_args}"
+    return path
+
 class Validation(Resource):
     def post(self):
         data = request.get_json()
@@ -149,6 +157,8 @@ class StudentAPI(Resource):
             new_student = Students(id=new_user.id, fname=fname, lname=lname, dob=dob, contact=contact, email=email,cv_filename=filename)
             db.session.add(new_student)
             db.session.commit()
+            cache.delete('/admin/students')
+            cache.delete('/counts')
             return make_response(jsonify({"message": "Student created successfully"}), 201)
         
         except Exception as e:
@@ -171,7 +181,8 @@ class CompanyAPI(Resource):
             "website": company.website,
             "hr_name": company.hr_name,
             "industry": company.industry,
-            "approval_status": company.approval_status
+            "approval_status": company.approval_status,
+            "job_posting_status": company.job_posting_status,
             }
             return make_response(jsonify({"company": company_data}), 200)
     def post(self):
@@ -203,6 +214,7 @@ class CompanyAPI(Resource):
             new_company = Companies(id=new_user.id, name=name, contact=contact, website=website, hr_name=hr_name,email=cemail, industry=industry)
             db.session.add(new_company)
             db.session.commit()
+            cache.delete('/admin/pending/companies')
             return make_response(jsonify({"message": "Company created successfully"}), 201)
             
         except Exception as e:
@@ -249,6 +261,7 @@ class Login(Resource):
     
 class Drive(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self, status=None, drive_id=None, company_id=None):
         if drive_id is not None:
             drive_obj = Drives.query.get(drive_id)
@@ -269,18 +282,22 @@ class Drive(Resource):
                     "job_description": drive_obj.position.description if drive_obj.position else "",
                     "salary_range": drive_obj.salary_range,
                     "status_of_drive" : drive_obj.status_of_drive,
+                    "approval_status": drive_obj.approval_status
                 }
             }, 200
 
-        if status in ['upcoming', 'active']:
+        if status in ['upcoming', 'active', 'closed']:
             result = []
             if company_id is not None:
                 drives_list = Drives.query.filter_by(status_of_drive=status,company_id=company_id).all()
             else:
-                drives_list = Drives.query.filter_by(status_of_drive=status,approval_status='approved').all()    
+                drives_list = Drives.query.join(Companies, Drives.company_id == Companies.id).filter(Drives.status_of_drive == status,
+                                                                                                     Drives.approval_status == 'approved',
+                                                                                                     Companies.job_posting_status == 'active',
+                                                                                                     Companies.blacklisted == 'no').all()    
             for drive in drives_list:
                 company_obj = Companies.query.filter_by(id=drive.company_id).first()
-                company_name = company_obj.name if company_obj else "Unknown Company"
+                company_name = company_obj.name
                 result.append({
                     "id": drive.id,
                     "title": drive.title,
@@ -291,6 +308,7 @@ class Drive(Resource):
                     "salary_range": drive.salary_range,
                     "eligibility_criteria": drive.eligibility_criteria,
                     "status_of_drive": drive.status_of_drive,
+                    "approval_status" : drive.approval_status
                 })
             return {"drives": result}, 200
 
@@ -327,6 +345,7 @@ class Drive(Resource):
             drive_obj.experience = data.get('experience', drive_obj.experience)
             drive_obj.skills = data.get('skills', drive_obj.skills)
             drive_obj.salary_range = data.get('salary', drive_obj.salary_range)
+            drive_obj.status_of_drive = data.get('status_of_drive', drive_obj.status_of_drive)
             if drive_obj.approval_status!='approved':
                 drive_obj.approval_status = 'pending'
 
@@ -334,8 +353,13 @@ class Drive(Resource):
                 drive_obj.start_date = datetime.strptime(data.get('start_date'), "%Y-%m-%d").date()
             if data.get('deadline'):
                 drive_obj.deadline = datetime.strptime(data.get('deadline'), "%Y-%m-%d").date()
-
             db.session.commit()
+            cache.delete('/admin/drives')
+            cache.delete(f'/drives/active/{drive_obj.company_id}')
+            cache.delete(f'/drives/upcoming/{drive_obj.company_id}')
+            cache.delete(f'/drives/closed/{drive_obj.company_id}')
+            cache.delete(f'/drive/{drive_obj.id}')
+            cache.delete('/admin/pending/drives')
             return {"message": "Drive updated successfully"}, 200
 
         except Exception as e:
@@ -348,6 +372,13 @@ class Drive(Resource):
         if drive:
             db.session.delete(drive)
             db.session.commit()
+            cache.delete('/admin/drives')
+            cache.delete(f'/drives/active/{drive.company_id}')
+            cache.delete(f'/drives/upcoming/{drive.company_id}')
+            cache.delete(f'/drives/closed/{drive.company_id}')
+            cache.delete('/admin/pending/drives')
+            cache.delete(f'/drive/{drive.id}')
+            cache.delete('/counts')
             return{"message": "Drive deleted successfully"}, 200
         else:
             return{"message": "Drive not found"}, 404
@@ -356,6 +387,8 @@ class Drive(Resource):
     def post(self):
         if current_user.role != 'company':
             return make_response(jsonify({"message": "Unauthorized"}), 403)
+        elif current_user.company.job_posting_status == 'inactive':
+            return make_response(jsonify({"message": "Job posting Status is set to inactive"}), 403)
         data = request.get_json()
         title=data.get('title')
         job_title=data.get('job_title')
@@ -367,6 +400,12 @@ class Drive(Resource):
         experience=data.get('experience')
         drive_date_string = data.get('start_date')
         deadline_date_string = data.get('deadline')
+        if drive_date_string>deadline_date_string:
+            return make_response(jsonify({"message": "Start date cannot be after the deadline"}), 400)
+        elif drive_date_string<datetime.now().strftime("%Y-%m-%d"):
+            return make_response(jsonify({"message": "Start date cannot be in the past"}), 400)
+        elif drive_date_string==deadline_date_string:
+            return make_response(jsonify({"message": "Start date and deadline cannot be the same"}), 400)
         try:
             drive_date = datetime.strptime(drive_date_string, "%Y-%m-%d").date()
             deadline_date = datetime.strptime(deadline_date_string, "%Y-%m-%d").date()
@@ -380,6 +419,7 @@ class Drive(Resource):
                 new_position = Positions(title=job_title, description=job_description)
                 db.session.add(new_position)
                 db.session.commit()
+                cache.delete('/positions')
                 position_id = new_position.id
         except Exception as e:
             db.session.rollback()
@@ -388,6 +428,8 @@ class Drive(Resource):
             new_drive = Drives(company_id=current_user.id,position_id=position_id ,title=title, description=description,experience=experience,salary_range=salary,skills=skills, eligibility_criteria=eligibility_criteria, start_date=drive_date,deadline=deadline_date)
             db.session.add(new_drive)
             db.session.commit()
+            cache.delete(f'/drives/upcoming/{new_drive.company_id}')
+            cache.delete('/admin/pending/drives')
             return {"message": "Drive created successfully"}, 201
         except Exception as e:
             db.session.rollback()
@@ -412,6 +454,9 @@ class Action(Resource):
                     return make_response(jsonify({"message": "Company not found"}), 404)
                 company.approval_status = 'approved' if action == 'approve' else 'rejected'
                 db.session.commit()
+                cache.delete('/admin/pending/companies')
+                cache.delete('/admin/companies')
+                cache.delete('/counts')
                 notify_company.delay(company_id,action,feedback)
                 return make_response(jsonify({"message": f"Company {action}d successfully"}), 200)
             elif drive_id:
@@ -420,6 +465,13 @@ class Action(Resource):
                     return make_response(jsonify({"message": "Drive not found"}), 404)
                 drive.approval_status = 'approved' if action == 'approve' else 'rejected'
                 db.session.commit()
+                cache.delete('/admin/pending/drives')
+                cache.delete('/admin/drives')
+                cache.delete(f'/drives/active/{drive.company_id}')
+                cache.delete(f'/drives/upcoming/{drive.company_id}')
+                cache.delete('/counts')
+                cache.delete('/drives/active')
+                cache.delete('/drives/upcoming')
                 notify_company_drive(drive.id,action,feedback)
                 return make_response(jsonify({"message": f"Drive {action}d successfully"}), 200)
             else:
@@ -429,7 +481,7 @@ class Action(Resource):
             return make_response(jsonify({"message": "Action failed", "error": str(e)}), 400)
         
 def notify_company_drive(drive_id,action,feedback):
-    drive=Drive.query.filter_by(id=drive_id).first()
+    drive=Drives.query.filter_by(id=drive_id).first()
     if action=='approve':
         message=f"{drive.title} is Approved by the admin"
     elif action=='reject':
@@ -441,6 +493,7 @@ def notify_company_drive(drive_id,action,feedback):
     
 class Pending(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self,obj):
         result = []
         if current_user.role != 'admin':
@@ -460,7 +513,7 @@ class Pending(Resource):
                 })
             return make_response(jsonify({"companies": result}), 200)
         elif obj=='drives':
-            drives_list = Drives.query.filter_by(approval_status='pending').all()
+            drives_list = Drives.query.join(Companies, Drives.company_id == Companies.id).filter(Companies.blacklisted == 'no', Drives.approval_status == 'pending').all()
             for drive in drives_list:
                 company_obj = Companies.query.filter_by(id=drive.company_id).first()
                 company_name = company_obj.name if company_obj else "Unknown Company"
@@ -501,6 +554,11 @@ class Pending(Resource):
             drive.status_of_drive="active"
             send_reminder(drive_id)
             db.session.commit()
+            cache.delete(f'/drives/active/{drive.company_id}')
+            cache.delete(f'/drives/upcoming/{drive.company_id}')
+            cache.delete('/admin/drives')
+            cache.delete('/drives/active')
+            cache.delete('/drives/upcoming')
             return {"message": "Drive activated successfully"}, 200
         
 def send_reminder(drive_id):
@@ -518,6 +576,7 @@ def send_reminder(drive_id):
 
 class Position(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self):
         job_positions=Positions.query.all()
         result=[]
@@ -557,17 +616,25 @@ class Blacklist(Resource):
             return {"message": f"Invalid or missing action: {status}"}, 400
 
         db.session.commit()
-        
+        cache.delete('/admin/students')
+        cache.delete('/admin/companies')
+        cache.delete('/drives/active')
+        cache.delete('/drives/upcoming')
+        cache.delete('/admin/drives')
+        cache.delete('/admin/applications')
+        cache.delete('/counts')
+        cache.delete('/admin/pending/drives')
+        cache.delete(f'/applications/company/{current_user.id}')
         return {"message": f"Status successfully updated to {status}"}, 200
     
 class AllList(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self,obj):
         result=[]
         if current_user.role != 'admin':
             return make_response(jsonify({"message": "Unauthorized"}), 403)
         if obj=='students':
-            print("--- Database query executed! ---")
             students_list = db.session.query(Students, User).join(User, Students.id == User.id).all()
             for student, user in students_list:
                 result.append({
@@ -601,7 +668,7 @@ class AllList(Resource):
                 })
             return make_response(jsonify({"companies": result}), 200)
         elif obj=='drives':
-            drives_list = Drives.query.filter_by(approval_status='approved').all()
+            drives_list = Drives.query.join(Companies, Drives.company_id == Companies.id).filter(Companies.blacklisted == 'no').all()
             for drive in drives_list:
                 appscount=Applications.query.filter_by(drive_id=drive.id).count()
                 result.append({
@@ -622,8 +689,14 @@ class AllList(Resource):
                 })
             return make_response(jsonify({"drives": result}), 200)
         elif obj=='applications':
-            applications_list = Applications.query.all()
+            applications_list = Applications.query.join(Companies, Applications.company_id == Companies.id).filter(Companies.blacklisted == 'no').all()
             for application in applications_list:
+                if application.student.blacklisted=='yes':
+                    continue
+                if application.company.blacklisted=='yes':
+                    continue
+                if application.drive.status_of_drive=='closed':
+                    continue
                 result.append({
                     "id": application.id,
                     "fname": application.student.fname,
@@ -637,13 +710,18 @@ class AllList(Resource):
 
 class Counter(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self):
         if current_user.role != 'admin':
             return make_response(jsonify({"message": "Unauthorized"}), 403)
         student_count = Students.query.count()
         company_count = Companies.query.filter_by(approval_status='approved').count()
-        drive_count = Drives.query.filter_by(approval_status='approved').count()
-        application_count = Applications.query.count()
+        drive_count = Drives.query.join(Companies, Drives.company_id == Companies.id).filter(Companies.blacklisted == 'no').count()
+        application_count = Applications.query \
+            .join(Companies, Applications.company_id == Companies.id) \
+                .join(Students, Applications.student_id == Students.id) \
+                    .filter(Companies.blacklisted == 'no',Students.blacklisted == 'no'
+    ).all()
         return make_response(jsonify({
             "students": student_count,
             "companies": company_count,
@@ -688,6 +766,7 @@ class Search(Resource):
     
 class StudentProfile(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self, student_id):
         student = Students.query.filter_by(id=student_id).first()
         username=User.query.filter_by(id=student_id).first().username
@@ -744,6 +823,11 @@ class StudentProfile(Resource):
                 file.save(file_path)
                 student.cv_filename = filename
         db.session.commit()
+        cache.delete(f"/student/profile/{current_user.id}")
+        cache.delete('/admin/students')
+        drives=Drives.query.filter_by(approval_status='approved',status_of_drive='active')
+        for drive in drives:
+            cache.delete(f"/applications/drive/{drive.id}")
         return make_response(jsonify({"message": "Student profile updated successfully","cv_filename": student.cv_filename}), 200)
     
     @jwt_required()
@@ -755,11 +839,15 @@ class StudentProfile(Resource):
         db.session.delete(student)
         db.session.delete(user)
         db.session.commit()
+        cache.delete('/admin/students')
+        cache.delete('/counts')
+        cache.delete(f"/student/profile/{current_user.id}")
         return make_response(jsonify({"message": "Student profile deleted successfully"}), 200)
     
     
 class CompanyProfile(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self, company_id):
         company = Companies.query.filter_by(id=company_id).first()
         username=User.query.filter_by(id=company_id).first().username
@@ -796,6 +884,9 @@ class CompanyProfile(Resource):
         company.industry = data.get('industry', company.industry)
         company.job_posting_status = data.get('job_posting_status', company.job_posting_status)
         db.session.commit()
+        cache.delete(f"/company/profile/{company_id}")
+        cache.delete("/drives/active")
+        cache.delete("/drives/upcoming")
         return make_response(jsonify({"message": "Company profile updated successfully"}), 200)
     
     @jwt_required()
@@ -810,6 +901,11 @@ class CompanyProfile(Resource):
         db.session.delete(company)
         db.session.delete(user)
         db.session.commit()
+        cache.delete('/admin/companies')
+        cache.delete('/counts')
+        cache.delete(f"/company/profile/{company_id}")
+        cache.delete("/drives/active")
+        cache.delete("/drives/upcoming")
         return make_response(jsonify({"message": "Company profile deleted successfully"}), 200)
     
 def send_notification(status,app_id,feedback):
@@ -829,6 +925,7 @@ def send_notification(status,app_id,feedback):
     )
 class ApplicationsAPI(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self, student_id=None, company_id=None, application_id=None, drive_id=None):
         query = Applications.query
         if application_id:
@@ -845,6 +942,12 @@ class ApplicationsAPI(Resource):
         apps = query.all()
         result = []
         for app in apps:
+            if app.student.blacklisted=='yes':
+                continue
+            if app.company.blacklisted=='yes':
+                continue
+            if app.drive.status_of_drive=='closed':
+                continue
             result.append({
             "id": app.id,
             "student_fname": app.student.fname,
@@ -863,7 +966,8 @@ class ApplicationsAPI(Resource):
             "job_title": app.job_title,
             "feedback":app.feedback,
             "cv_filename":app.student.cv_filename,
-            "ol_filename":app.ol_filename
+            "ol_filename":app.ol_filename,
+            "status_of_drive": app.drive.status_of_drive
         })
         return {"apps": result}, 200
     @jwt_required()
@@ -894,6 +998,13 @@ class ApplicationsAPI(Resource):
         try:
             db.session.add(new_application)
             db.session.commit()
+            cache.delete('/admin/applications')
+            cache.delete('/counts')
+            cache.delete(f'/applications/student/{student_id}')
+            cache.delete(f'/applications/drive/{drive_id}')
+            cache.delete(f'/applications/company/{drive.company_id}')
+            cache.delete('/admin/applications')
+            cache.delete('/admin/drives')
             applications_notification(new_application.drive_id,new_application.company_id)
             return {"message": "Application submitted successfully"}, 201
         except Exception as e:
@@ -926,6 +1037,16 @@ class ApplicationsAPI(Resource):
                     file.save(file_path)
                     application.ol_filename = filename
             db.session.commit()
+            cache.delete(f'/applications/student/{application.student_id}')
+            cache.delete(f'/applications/drive/{application.drive_id}')
+            cache.delete(f'/applications/company/{application.drive.company_id}')
+            cache.delete(f'/applications/{application.id}')
+            cache.delete('/admin/applications')
+            cache.delete('/interview/scheduled')
+            cache.delete('/interview/completed')
+            drives=Drives.query.filter_by(approval_status='approved',status_of_drive='active')
+            for drive in drives:
+                cache.delete(f"/applications/drive/{drive.id}")
             send_notification(status,app_id,feedback)
             return {"message": f"Successfully updated status to {status}"}, 200
         except Exception as e:
@@ -989,6 +1110,7 @@ class ReminderAPI(Resource):
 
 class Interviews(Resource):
     @jwt_required()
+    @cache.cached(timeout=300, key_prefix=get_url_cache_key)
     def get(self):
         result=[]
         scheduledInterviews=Interview.query.all()
@@ -1033,6 +1155,15 @@ class Interviews(Resource):
             )
             db.session.add(new_interview)
             db.session.commit()
+            cache.delete(f'/applications/student/{application.student_id}')
+            cache.delete(f'/applications/{application.id}')
+            cache.delete(f'/applications/company/{application.company_id}')
+            cache.delete(f'/applications/drive/{application.drive_id}')
+            drives=Drives.query.filter_by(approval_status='approved',status_of_drive='active')
+            for drive in drives:
+                cache.delete(f"/applications/drive/{drive.id}")
+            cache.delete('/interview/scheduled')
+            cache.delete('/interview/completed')
             send_interview_email.delay(application.student_id,application.drive_id,round_name, date_str, meeting_link,note)
             return make_response(jsonify({"message": "Interview scheduled successfully"}), 201)
         except ValueError:
@@ -1054,6 +1185,11 @@ class Interviews(Resource):
                 interview_obj.status='Completed'
                 interview_obj.feedback=feedback
                 db.session.commit()
+                drives=Drives.query.filter_by(approval_status='approved',status_of_drive='active')
+                for drive in drives:
+                    cache.delete(f"/applications/drive/{drive.id}")
+                cache.delete('/interview/scheduled')
+                cache.delete('/interview/completed')
                 return make_response(jsonify({"message": "Interview marked completed successfully"}), 200)
         except Exception as e:
             db.session.rollback()
@@ -1107,13 +1243,17 @@ class Notifications(Resource):
                 notification_obj=Notification.query.filter_by(student_id=student_id).all()
                 for notification in notification_obj:
                     notification.is_read=True
+                cache.delete(f"notifications/student/{current_user.id}")
             if company_id:
                 notification_obj=Notification.query.filter_by(company_id=company_id,student_id=None).all()
                 for notification in notification_obj:
                     notification.is_read=True
+                cache.delete(f"notifications/company/{current_user.id}")
             if notification_id:
                 notification_obj=Notification.query.filter_by(id=notification_id).first()
                 notification_obj.is_read=True
+                cache.delete(f"notifications/company/{current_user.id}")
+                cache.delete(f"notifications/student/{current_user.id}")
             db.session.commit()
             return {"message": f"Successfully marked notification as read"}, 200
         except Exception as e:
@@ -1130,14 +1270,18 @@ class Notifications(Resource):
             if notification_id:
                 notification_obj=Notification.query.filter_by(id=notification_id).first()
                 db.session.delete(notification_obj)
+                cache.delete(f"notifications/company/{current_user.id}")
+                cache.delete(f"notifications/student/{current_user.id}")
             elif student_id:
                 notification_obj=Notification.query.filter_by(student_id=student_id).all()
                 for notification in notification_obj:
                     db.session.delete(notification)
+                cache.delete(f"notifications/student/{current_user.id}")
             elif company_id:
                 notification_obj=Notification.query.filter_by(company_id=company_id,student_id=None).all()
                 for notification in notification_obj:
                     db.session.delete(notification)
+                cache.delete(f"notifications/company/{current_user.id}")
             db.session.commit()
             return {"message": f"Successfully deleted notifications"}, 200
         except Exception as e:
@@ -1157,11 +1301,11 @@ class DownloadCSVAPI(Resource):
     @jwt_required()
     def get(self, filename):
         if '/' in filename or '\\' in filename:
-            abort(400, description="Invalid filename.")
+            return {"message": "Invalid filename."}, 400
         directory = current_app.config['UPLOAD_FOLDER']
         
         try:
             return send_from_directory(directory, filename, as_attachment=True)
         except FileNotFoundError:
-            abort(404, description="File not found. It may have been deleted.")
+            return {"message": "File not found. It may have been deleted."}, 404
 

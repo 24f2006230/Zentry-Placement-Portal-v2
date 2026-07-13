@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter ,useRoute } from 'vue-router';
-import { useAuthStore , useCompanyStore,useApplicatonStore } from '@/stores/auth';
+import { useAuthStore , useCompanyStore,useApplicatonStore ,useDriveStore } from '@/stores/auth';
 import { onMounted , ref ,computed } from 'vue';
 import { toast } from 'vue3-toastify';
 
@@ -9,6 +9,7 @@ const router=useRouter();
 const companyStore=useCompanyStore();
 const authStore=useAuthStore();
 const applicationsStore=useApplicatonStore();
+const driveStore=useDriveStore();
 const applicationsList= ref([])
 const selectedApplication= ref(null);
 const newStatus = ref('');
@@ -21,6 +22,7 @@ onMounted(async () => {
     const data = await companyStore.loadApplicationsOfDrive(route.params.drive_id);
     applicationsList.value = data || [];
     await applicationsStore.loadscheduledInterviews();
+    driveStore.loadDrive(route.params.drive_id)
 });
 
 const triggerExport = async () => {
@@ -350,10 +352,10 @@ const dateError = computed(() => {
               View Resume
             </a>
           </div>
-      <div v-if="!['Selected', 'Rejected'].includes(selectedApplication.status)" class="col-12">
+      <div v-if="!['Selected', 'Rejected'].includes(selectedApplication.status) && selectedApplication.status_of_drive !== 'closed'" class="col-12">
     <label class="form-label fw-bold small text-dark mb-1">Feedback</label>
     <textarea class="form-control bg-light" v-model="selectedApplication.feedback" rows="3" placeholder="Enter feedback for the student (optional)..."></textarea>
-</div>
+  </div>
 <div class="col-12 mt-4">
     <h6 class="fw-bold mb-3 border-bottom pb-2">Interview History</h6>
     <div v-if="getInterviewHistory(selectedApplication.id).length === 0" class="text-muted small">
@@ -378,11 +380,16 @@ const dateError = computed(() => {
         </li>
     </ul>
 </div>
-<div v-if="['Selected','Shortlisted'].includes(selectedApplication.status)" class="form-group mb-3">
+<div v-if="['Shortlisted'].includes(selectedApplication.status) && selectedApplication.status_of_drive !== 'closed'" class="form-group mb-3">
         <label for="olUpload" class="form-label text-muted small fw-medium mb-1">Upload Offer Letter (PDF, DOCX)</label>
         <input type="file" id="olUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx">
 </div>
-<div v-if="!['Selected', 'Rejected'].includes(selectedApplication.status)" class="col-12 mt-4">
+<div v-if="selectedApplication.ol_filename" class="col-md-6 d-flex align-items-end">
+<a :href="`http://127.0.0.1:5000/static/uploads/offerletter/${selectedApplication.ol_filename}`" target="_blank" class="btn btn-outline-secondary w-100" :class="{'disabled': !selectedApplication.cv_filename}">
+              View Offer Letter
+            </a>
+            </div>
+<div v-if="!['Selected', 'Rejected'].includes(selectedApplication.status) && selectedApplication.status_of_drive !== 'closed'" class="col-12 mt-4">
     <label class="form-label fw-bold small text-dark mb-2">Update Status</label>
     <div class="d-flex flex-wrap align-items-center gap-3">
         <div class="d-flex gap-2 flex-grow-1" style="min-width: 250px;">
@@ -411,13 +418,14 @@ const dateError = computed(() => {
     </div>
   </div>
 </div>
-<button v-if="authStore.userRole === 'company'"
+<div class="d-flex justify-content">
+<h2>Drive : {{driveStore.drive.title }}</h2><button v-if="authStore.userRole === 'company'"
     @click="triggerExport" 
     :disabled="isLoading || !companyStore.companyDetails?.company?.id"
     class="btn rounded-pill ms-auto btn-dark"
   >
     {{ isLoading ? 'Starting Export...' : 'Export Applications to CSV' }}
-  </button>
+  </button></div>
   <br>
   <br>
 <div class="card border-dark shadow-sm overflow-hidden">
@@ -461,7 +469,7 @@ const dateError = computed(() => {
     Mark Completed
 </button>
   <button 
-    v-if="application.status === 'Shortlisted'" 
+    v-if="application.status === 'Shortlisted' && application.status_of_drive !== 'closed'" 
     :disabled="isInterviewScheduled(application.id)"
     class="btn btn-dark px-4 rounded-pill" 
     data-bs-toggle="modal" 
