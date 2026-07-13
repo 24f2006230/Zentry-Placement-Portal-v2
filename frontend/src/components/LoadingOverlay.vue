@@ -1,5 +1,5 @@
 <script setup>
-import { useAuthStore } from '@/stores/auth'
+import { useAuthStore } from '@/stores/store'
 const authStore = useAuthStore()
 </script>
 

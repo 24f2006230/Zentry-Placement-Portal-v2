@@ -135,7 +135,7 @@
 
 <script setup>
 import { useRouter, useRoute } from 'vue-router';
-import { useAuthStore, useCountStore } from '@/stores/auth';
+import { useAuthStore, useCountStore } from '@/stores/store';
 import CompaniesList from '@/components/companies-list.vue';
 import DrivesList from '@/components/drives-list.vue';
 import { ref, onMounted } from 'vue';

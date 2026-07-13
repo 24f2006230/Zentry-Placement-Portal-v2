@@ -102,12 +102,12 @@ api.add_resource(Notifications,'/notifications/student/<int:studentId>','/notifi
 api.add_resource(CSVExportAPI, '/export/csv/student/<int:user_id>','/export/csv/drive/<int:drive_id>')
 api.add_resource(DownloadCSVAPI, '/download/<string:filename>')
 
-@app.route('/test-celery')
-def test_celery():
-    from tasks import send_interview_reminder_email
-    send_interview_reminder_email.delay()
-    return "Task triggered! Check your worker terminal."
-
+@app.errorhandler(404)
+def resource_not_found(e):
+    return jsonify({
+        "error": "Not Found",
+        "message": "The requested API endpoint does not exist."
+    }), 404
 
 if __name__ == '__main__':
     with app.app_context():

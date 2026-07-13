@@ -9,7 +9,7 @@ from email.mime.multipart import MIMEMultipart
 from email import encoders
 import os
 import time
-from celery import current_app, shared_task
+from celery import shared_task
 from datetime import datetime,timedelta
 import csv
 from extensions import cache

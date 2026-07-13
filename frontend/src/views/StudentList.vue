@@ -1,6 +1,6 @@
 <script setup>
 import {onMounted, ref} from 'vue';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore } from '@/stores/store';
 import { toast } from 'vue3-toastify'
 import { useRouter } from 'vue-router'
 const authStore=useAuthStore();

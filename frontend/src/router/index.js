@@ -1,6 +1,6 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import HomeView from '../views/HomeView.vue'
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore } from '@/stores/store.js';
 import {toast} from 'vue3-toastify';
 
 
@@ -25,7 +25,6 @@ const router = createRouter({
       component: () => import('../views/RegisterView.vue'),
       meta: { isPublic: true }
     },
-    
     {
       path: '/admin-dashboard',
       name: 'admin-dashboard',
@@ -185,6 +184,11 @@ const router = createRouter({
           name: 'student-blacklisted',
           component: () => import('../views/UserBlacklisted.vue')
     },
+    {
+    path: '/:pathMatch(.*)*', 
+    name: 'NotFound',
+    component: () => import('../components/NotFound.vue')
+  }
   ]
   })
 

@@ -167,7 +167,7 @@
 console.log("1. Script setup started");
 import { ref, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { useAuthStore, useCompanyStore } from '@/stores/auth';
+import { useAuthStore, useCompanyStore } from '@/stores/store';
 import { toast } from 'vue3-toastify';
 
 const route = useRoute();

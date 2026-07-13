@@ -1,9 +1,9 @@
 <script setup>
 import {watch,onMounted } from 'vue';
-import { useDriveStore } from '@/stores/auth';
+import { useDriveStore } from '@/stores/store';
 import DrivesList from '@/components/drives-list.vue';
 import { useRouter } from 'vue-router';
-import { useAuthStore ,useCompanyStore } from '@/stores/auth';
+import { useAuthStore ,useCompanyStore } from '@/stores/store';
 import { toast } from 'vue3-toastify';
 
 

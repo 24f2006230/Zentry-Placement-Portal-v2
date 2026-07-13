@@ -1,7 +1,7 @@
 <script setup>
 import {ref , onMounted ,computed} from 'vue';
 import { useRouter } from 'vue-router';
-import { useAuthStore ,useStudentStore } from '@/stores/auth';
+import { useAuthStore ,useStudentStore } from '@/stores/store';
 import { toast } from 'vue3-toastify';
 const authStore = useAuthStore();
 const studentStore = useStudentStore();

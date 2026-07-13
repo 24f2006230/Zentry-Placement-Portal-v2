@@ -1,7 +1,5 @@
 <script setup>
-import { useAuthStore } from '@/stores/auth';
 import CreateDrive from '@/components/driveform.vue'
-const authStore=useAuthStore();
 
 
 </script>

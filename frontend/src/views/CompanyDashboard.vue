@@ -1,8 +1,8 @@
 <script setup>
-import {ref , onMounted , computed} from 'vue';
+import {onMounted , computed} from 'vue';
 import { useRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
-import { useCompanyStore } from '@/stores/auth';
+import { useAuthStore } from '@/stores/store';
+import { useCompanyStore } from '@/stores/store';
 import {toast} from 'vue3-toastify'
 const authStore = useAuthStore();
 const companyStore = useCompanyStore();

@@ -1,9 +1,8 @@
 <script setup>
 import {ref , onMounted,computed} from 'vue';
 import DrivesList from '@/components/drives-list.vue';
-import { useStudentStore , useDriveStore ,useAuthStore } from '@/stores/auth';
+import { useStudentStore ,useAuthStore } from '@/stores/store';
 import { useRoute , useRouter } from 'vue-router';
-import { toast } from 'vue3-toastify';
 const studentStore=useStudentStore();
 const authStore=useAuthStore();
 const activeDrives=ref([]);

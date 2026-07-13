@@ -1,8 +1,8 @@
 <script setup>
 import LoadingOverlay from '@/components/LoadingOverlay.vue'
 import { onMounted } from 'vue'
-import { useAuthStore } from '@/stores/auth'
-import { useCompanyStore } from '@/stores/auth'
+import { useAuthStore } from '@/stores/store'
+import { useCompanyStore } from '@/stores/store'
 
 const authStore = useAuthStore()
 const companyStore = useCompanyStore()

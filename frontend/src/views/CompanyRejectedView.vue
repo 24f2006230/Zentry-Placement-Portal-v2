@@ -1,6 +1,6 @@
 <script setup>
 import { useRouter } from 'vue-router';
-import { useAuthStore , useCompanyStore } from '@/stores/auth';
+import { useAuthStore , useCompanyStore } from '@/stores/store';
 import {toast} from 'vue3-toastify';
 
 const authStore = useAuthStore();

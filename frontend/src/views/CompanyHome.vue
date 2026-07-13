@@ -1,5 +1,5 @@
 <script setup>
-import { useCompanyStore } from '@/stores/auth';
+import { useCompanyStore } from '@/stores/store';
 import { useRouter,useRoute } from 'vue-router';
 const companyStore=useCompanyStore();
 const router=useRouter();

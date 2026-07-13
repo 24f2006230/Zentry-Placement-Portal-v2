@@ -1,7 +1,6 @@
 <script setup>
 import {onMounted,computed, ref} from 'vue';
-import { useAuthStore } from '@/stores/auth';
-import { toast } from 'vue3-toastify'
+import { useAuthStore } from '@/stores/store';
 import { useRouter } from 'vue-router'
 const authStore=useAuthStore();
 const DrivesList=ref([])

@@ -1,11 +1,10 @@
 <script setup>
-import { useRouter ,useRoute } from 'vue-router';
-import { useAuthStore , useCompanyStore,useApplicatonStore ,useDriveStore } from '@/stores/auth';
+import { useRoute } from 'vue-router';
+import { useAuthStore , useCompanyStore,useApplicatonStore ,useDriveStore } from '@/stores/store';
 import { onMounted , ref ,computed } from 'vue';
 import { toast } from 'vue3-toastify';
 
 const route=useRoute();
-const router=useRouter();
 const companyStore=useCompanyStore();
 const authStore=useAuthStore();
 const applicationsStore=useApplicatonStore();

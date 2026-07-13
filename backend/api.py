@@ -2,7 +2,7 @@ from tasks import *
 from extensions import cache
 import os
 from flask_restful import Resource
-from flask import abort, jsonify , make_response, request,current_app,send_from_directory
+from flask import jsonify , make_response, request,current_app,send_from_directory
 from models import *
 from werkzeug.utils import secure_filename
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -385,6 +385,7 @@ class Drive(Resource):
         drive=Drives.query.filter_by(id=drive_id).first()
         if drive:
             db.session.delete(drive)
+            db.session.commit()
             cache.delete('/admin/drives')
             cache.delete(f'/drives/active/{drive.company_id}')
             cache.delete(f'/drives/upcoming/{drive.company_id}')
@@ -392,7 +393,6 @@ class Drive(Resource):
             cache.delete('/admin/pending/drives')
             cache.delete(f'/drive/{drive.id}')
             cache.delete('/counts')
-            db.session.commit()
             return{"message": "Drive deleted successfully"}, 200
         else:
             return{"message": "Drive not found"}, 404
@@ -914,13 +914,12 @@ class CompanyProfile(Resource):
         
         db.session.delete(company)
         db.session.delete(user)
+        db.session.commit()
         cache.delete('/admin/companies')
         cache.delete('/counts')
         cache.delete(f"/company/profile/{company_id}")
         cache.delete("/drives/active")
         cache.delete("/drives/upcoming")
-        db.session.commit()
-        
         return make_response(jsonify({"message": "Company profile deleted successfully"}), 200)
     
 def send_notification(status,app_id,feedback):
@@ -1077,6 +1076,7 @@ class ApplicationsAPI(Resource):
             return {"message": "No application found"}, 404
         try:
             db.session.delete(application)
+            db.session.commit()
             cache.delete('/admin/applications')
             cache.delete('/counts')
             cache.delete(f'/applications/student/{application.student_id}')
@@ -1084,8 +1084,6 @@ class ApplicationsAPI(Resource):
             cache.delete(f'/applications/company/{application.company_id}')
             cache.delete('/admin/applications')
             cache.delete('/admin/drives')
-            db.session.commit()
-            
             return {"message": "Application withdrawn successfully"}, 200
         except Exception as e:
             db.session.rollback()

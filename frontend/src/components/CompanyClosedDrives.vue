@@ -1,7 +1,7 @@
 <script setup>
 import {watch, onMounted} from 'vue';
 
-import { useDriveStore ,useCompanyStore } from '@/stores/auth';
+import { useDriveStore ,useCompanyStore } from '@/stores/store';
 import DrivesList from '@/components/drives-list.vue';
 import { useRouter } from 'vue-router';
 

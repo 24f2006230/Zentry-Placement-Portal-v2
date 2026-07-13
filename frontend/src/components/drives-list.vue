@@ -1,14 +1,9 @@
 <script setup>
 import { useRouter } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
-import { ref } from 'vue';
-import { useDriveStore } from '@/stores/auth';
-import { useCompanyStore } from '@/stores/auth';
+import { useAuthStore } from '@/stores/store';
+
 
 const authStore = useAuthStore();
-const router = useRouter();
-const driveStore = useDriveStore();
-const companyStore = useCompanyStore();
 
 defineProps({
   drives: {

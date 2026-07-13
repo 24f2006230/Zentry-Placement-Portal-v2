@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted , ref } from 'vue';
 import { useRoute } from 'vue-router';
-import { useAuthStore } from '@/stores/auth';
+import { useAuthStore } from '@/stores/store';
 
 
 const title = ref('');

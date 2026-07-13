@@ -1,7 +1,7 @@
 
 <script setup>
 import { useRouter, useRoute } from 'vue-router';
-import { useAuthStore ,useStudentStore } from '@/stores/auth';
+import { useAuthStore ,useStudentStore } from '@/stores/store';
 import { ref, watch, computed } from 'vue';
 import { toast } from 'vue3-toastify';
 

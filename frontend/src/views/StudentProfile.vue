@@ -203,7 +203,7 @@
 <script setup>
 import { ref, onMounted ,watch } from 'vue';
 import { useRoute ,useRouter } from 'vue-router';
-import { useAuthStore ,useStudentStore } from '@/stores/auth';
+import { useAuthStore ,useStudentStore } from '@/stores/store';
 import { toast } from 'vue3-toastify';
 
 const router = useRouter();
