@@ -187,8 +187,8 @@
                 </p>
               </div>
               <div class="d-flex justify-content-end gap-2 border-top pt-3 mt-4">
-                <button type="button" class="btn btn-outline-dark rounded-pill px-4" data-bs-dismiss="modal">Cancel</button>
-                <button type="submit" class="btn btn-primary rounded-pill px-4">Save Changes</button>
+                <button type="button" class="btn btn-outline-dark rounded-pill px-4" data-bs-dismiss="modal" @click="$event.target.blur()">Cancel</button>
+                <button type="submit" class="btn btn-primary rounded-pill px-4" @click="$event.target.blur()">Save Changes</button>
                 <button @click="handleDelete" class="btn btn-danger rounded-pill px-4">Delete Account</button>
               </div>
             </form>

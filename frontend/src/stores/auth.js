@@ -81,7 +81,6 @@ export const useCompanyStore = defineStore('company', () => {
       if (response.ok) {
         const data = await response.json()
         companyDetails.value = data
-        console.log('Company details set')
       }
     } catch (error) {
       console.error('Error fetching company details:', error)
@@ -300,7 +299,7 @@ export const useDriveStore = defineStore('drive', () => {
 
 export const useStudentStore = defineStore('student', () => {
   const applications = ref([]);
-  const studentDetails = ref(null)
+  const studentDetails = ref(null);
   const studentRemindersList = ref([]);
   const notifications = ref([]);
 
@@ -328,9 +327,16 @@ export const useStudentStore = defineStore('student', () => {
   }
 
 async function studentsApplications(targetStudentId = null) {
-  const student_id = targetStudentId || studentDetails.value?.id;
+  if (!targetStudentId && !studentDetails.value) {
+    await setStudentDetails(authStore.auth_token); 
+  }
 
-  if (!student_id) return; 
+  const student_id = targetStudentId || studentDetails.value?.id;
+  
+  if (!student_id) {
+    console.warn("Cannot fetch applications: No student ID found.");
+    return;
+  }
   const authStore = useAuthStore();;
     try {
       const response = await fetch(`http://127.0.0.1:5000/applications/student/${student_id}`, {

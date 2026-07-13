@@ -117,6 +117,7 @@ const router = createRouter({
       },
       {
       path: 'closed',
+      name:'drives-closed',
       component: () => import('../components/CompanyClosedDrives.vue'),
       }
     ]
@@ -189,7 +190,6 @@ const router = createRouter({
 
 router.beforeEach((to, from) => {
   const authStore = useAuthStore();
-  console.log("GUARD CHECK - Role:", authStore.userRole, "Status:", authStore.approval_status);
 
   if (!to.meta.isPublic && !authStore.isAuthenticated) {
     alert('Please login to access this page');

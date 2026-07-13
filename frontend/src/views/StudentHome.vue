@@ -14,6 +14,11 @@ const backurlname=['driveinfo']
 const dashRoute=['student-home']
 const selectedPosition = ref('');
 
+const isProfileComplete = computed(() => {
+  const details = studentStore.studentDetails;
+  return details && details.skills && details.education && details.experience && details.cv_filename;
+});
+
 const loadActiveDrives = async () => {
   const response = await fetch("http://127.0.0.1:5000/drives/active",{
     headers:{
@@ -61,6 +66,7 @@ onMounted(async() => {
   await loadActiveDrives();
   await loadUpcomingDrives();
   await studentStore.studentsApplications();
+  await studentStore.setStudentDetails(authStore.auth_token);
   await studentStore.reminders();
   try {
     await authStore.fetchPositions();
@@ -71,7 +77,12 @@ onMounted(async() => {
 
 </script>
 <template>
-  <div class="container-fluid min-vh-100 bg-light p-2 p-md-4 m-0">
+  <div class="container-fluid min-vh-100 bg-light p-2 p-md-4 w-100 m-0">
+    <div v-if="studentStore.studentDetails && !isProfileComplete" class="alert alert-warning alert-dismissible fade show shadow-sm" role="alert">
+      <i class="bi bi-exclamation-triangle-fill me-2"></i>
+      <strong>Action Required:</strong> Please complete your profile to apply for job drives.
+      <RouterLink v-if="studentStore.studentDetails?.id" :to="{ name: 'student-profile', params: { id: studentStore.studentDetails.id } }" class="alert-link ms-2">Complete Profile Now</RouterLink>
+    </div>
     <div class="d-flex justify-content">
     <h2 class="text-start fw-light mt-2 mb-2">
       Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS'">{{ studentStore.studentDetails?.fname }}</span>
@@ -182,7 +193,7 @@ onMounted(async() => {
     <button 
       v-if="studentStore.hasAppliedToDrive(drive.id)" 
       disabled
-      class="btn btn-secondary rounded-pill px-5"
+      class="btn btn-secondary rounded-pill px-3 px-md-5"
     >
       Applied
     </button>
@@ -190,7 +201,7 @@ onMounted(async() => {
     <button 
       v-else
       @click="confirmAndApply(drive.id)"
-      class="btn btn-success rounded-pill px-5"
+      class="btn btn-success rounded-pill px-3 px-md-5"
     >
       Apply
     </button>
@@ -200,14 +211,14 @@ onMounted(async() => {
   <button 
   v-if="studentStore.reminderActive(drive.id)" 
   disabled 
-  class="btn btn-outline-secondary rounded-pill px-5"
+  class="btn btn-outline-secondary rounded-pill px-3 px-md-5"
 >
   Reminder Active
 </button>
  <button 
  v-else
     @click="studentStore.setReminder(drive.id)"
-    class="btn btn-outline-primary rounded-pill px-5"
+    class="btn btn-outline-primary rounded-pill px-3 px-md-5"
   >Set Reminder
   </button>
 </template>

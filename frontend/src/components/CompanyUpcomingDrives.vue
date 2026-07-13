@@ -41,7 +41,6 @@ watch(
   () => companyStore.companyDetails?.company?.id,
   (newId) => {
     if (newId) {
-      console.log("ID exists, fetching drives:", newId)
       driveStore.loadDrivesByStatus('upcoming', newId)
     }
   },

@@ -17,9 +17,8 @@ async function handleSearch() {
   }
   router.push({ name: 'student-search', query: { q: searchQuery.value } });
 }
-async function openNotifications(){
-studentStore.fetchNotifications()
-notifications.value=studentStore.notifications
+async function openNotifications() {
+  await studentStore.fetchNotifications();
 }
 onMounted(async () => {
   if (!studentStore.studentDetails) {
@@ -30,8 +29,8 @@ onMounted(async () => {
 const notifications = computed(() => studentStore.notifications)
 
 const unreadCount = computed(() => {
-  if (!notifications.value) return 0;
-  return notifications.value.filter(n => !n.is_read).length
+  if (!studentStore.notifications) return 0;
+  return studentStore.notifications.filter(n => !n.is_read).length
 })
 
 const downloadCsv = async (message) => {
@@ -87,7 +86,7 @@ const formatDate = (dateString) => {
 </script>
 
 <template>
-<div class="container-fluid min-vh-100 bg-light p-4 m-0">
+<div class="container-fluid min-vh-100 bg-light p-2 p-md-4 m-0">
     <div class="app-layout">
     <nav class="navbar navbar-expand-lg bg-dark" data-bs-theme="dark">
       <div class="container-fluid">
@@ -103,11 +102,11 @@ const formatDate = (dateString) => {
       <button class="btn btn-secondary" @click.prevent="handleSearch">Search</button>
     </form>
     </div>
-  <div class="navbar-nav ms-auto d-flex align-items-end align-items-md-center pt-2 pt-md-0px-3 py-2 px-md-0">
+  <div class="navbar-nav ms-auto d-flex flex-column flex-md-row align-items-start align-items-md-center gap-3 pt-3 pt-md-0 px-3 px-md-0 pb-3 pb-md-0">
   <button
   v-if="studentStore.studentDetails?.id"
   to='/student-dashboard/notifications'
-  class="btn btn-outline-light position-relative me-md-2 mb-2 mb-md-0 px-3 py-2" data-bs-toggle="modal" data-bs-target="#notificationsModal"
+  class="btn btn-outline-light position-relative px-3 py-2" data-bs-toggle="modal" data-bs-target="#notificationsModal"
   active-class="bg-light text-dark fw-medium"
   @click="openNotifications()"
 ><i class="bi bi-bell"></i><span 
@@ -122,7 +121,7 @@ const formatDate = (dateString) => {
  <RouterLink
   v-if="studentStore.studentDetails?.id"
   :to="`/student-dashboard/profile/${studentStore.studentDetails.id}`"
-  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-4 py-2"
+  class="btn btn-outline-light px-4 py-2"
   active-class="bg-light text-dark fw-medium"
 >
   Profile
@@ -159,15 +158,15 @@ const formatDate = (dateString) => {
           Notifications
           <span v-if="unreadCount > 0" class="badge bg-primary rounded-pill">{{ unreadCount }}</span>
         </h6>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" ></button>
       </div>
       <div class="modal-body p-0">
-        <div v-if="notifications?.length === 0" class="p-5 text-center text-muted">
+        <div v-if="studentStore.notifications?.length === 0" class="p-5 text-center text-muted">
           You're all caught up!
         </div>
         <div v-else class="list-group list-group-flush">
           <div 
-            v-for="notification in notifications" 
+            v-for="notification in studentStore.notifications" 
             :key="notification.id"
             :class="[
               'list-group-item d-flex justify-content-between align-items-start p-3 border-start-0 border-end-0',

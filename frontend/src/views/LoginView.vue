@@ -77,7 +77,6 @@ try{
     },
     body: JSON.stringify(user)
   });
-  console.log('Login status code:', response.status);
     
     if (response.ok) {
       const data = await response.json();

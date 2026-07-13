@@ -13,7 +13,6 @@ const companyStore=useCompanyStore();
 onMounted(() => {
   const existingId = companyStore.companyDetails?.company?.id
   if (existingId) {
-    console.log("ID already exists in store, fetching drives immediately:", existingId)
     driveStore.loadDrivesByStatus('active', existingId)
   }
 })
@@ -21,7 +20,6 @@ watch(
   () => companyStore.companyDetails?.company?.id,
   (newId) => {
     if (newId) {
-      console.log("Successfully found the ID:", newId);
       driveStore.loadDrivesByStatus('active', newId);
     }
   }

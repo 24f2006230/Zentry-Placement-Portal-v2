@@ -7,7 +7,7 @@ const route=useRoute();
 
 </script>
 <template>
-       <div class="container-fluid min-vh-100 bg-light p-2 p-md-4 m-0">
+       <div class="w-100 m-0">
         <div class="d-flex justify-content">
         <h2 class=" text-start fw-light mb-3">
   Welcome, <span class="fw-bold text-seconda" style="font-family: 'Trebuchet MS">{{ companyStore.companyDetails?.company?.name }}</span></h2>
@@ -31,16 +31,16 @@ const route=useRoute();
     <RouterLink class="nav-link" active-class="active" to="/company-dashboard/create-drive">Create Drive</RouterLink>
   </li>
   <li v-if="route.name==='drive-edit'" class="nav-item">
-    <RouterLink class="nav-link" active-class="active">Edit Drive</RouterLink>
+    <RouterLink class="nav-link" active-class="active" :to="{ name: 'drive-edit', params: { id: route.params.id } }">Edit Drive</RouterLink>
   </li>
   <li v-if="route.name==='drive-info'" class="nav-item">
-    <RouterLink class="nav-link" active-class="active">Drive Info</RouterLink>
+    <RouterLink class="nav-link" active-class="active":to="{ name: 'drive-info', params: { id: route.params.id } }">Drive Info</RouterLink>
   </li>
-  <li v-if="route.name==='drive-applications'" class="nav-item">
-    <RouterLink class="nav-link" active-class="active">Applications</RouterLink>
+  <li v-if="route.name==='drive-applications'" class="nav-item">:to="{ name: 'drive-applications', params: { id: route.params.id } }">Applications</RouterLink>
   </li>
+    <RouterLink class="nav-link" active-class="active"
   <li v-if="$route.path==='/company-dashboard/closed'" class="nav-item">
-    <RouterLink class="nav-link" active-class="active">Closed Drives</RouterLink>
+    <RouterLink class="nav-link" active-class="active":to="{ name: 'drives-closed', params: { id: route.params.id } }">Closed Drives</RouterLink>
   </li>
 </ul>
 <div>

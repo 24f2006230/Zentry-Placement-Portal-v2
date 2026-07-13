@@ -1,7 +1,7 @@
 <script setup>
 import { useRouter ,useRoute } from 'vue-router';
 import { useAuthStore , useStudentStore,useApplicatonStore } from '@/stores/auth';
-import { onMounted , ref ,computed } from 'vue';
+import { onMounted , ref } from 'vue';
 import { toast } from 'vue3-toastify';
 
 const route=useRoute();
@@ -13,20 +13,53 @@ const applicationsList= ref([])
 const selectedApplication= ref(null);
 
 onMounted(async () => {
-    await studentStore.studentsApplications();
-    applicationsList.value = studentStore.applications || [];
-    await applicationsStore.loadscheduledInterviews();
+  if (!studentStore.studentDetails) {
+     await studentStore.setStudentDetails(authStore.auth_token);
+  }
+  
+  await studentStore.studentsApplications();
+  applicationsList.value = studentStore.applications || [];
+  
+  await applicationsStore.loadscheduledInterviews();
 });
+
 const openApplicationInfo = async (application) => {
   selectedApplication.value = application;
 };
 const getInterviewHistory = (applicationId) => {
     if (!applicationsStore.scheduledInterviews) return [];
-    console.log(applicationsStore.scheduledInterviews)
     return applicationsStore.scheduledInterviews
         .filter(inv => inv.application_id === applicationId)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
         
+};
+
+const WithdrawApplication = async (application) => {
+  try {
+    authStore.startLoading();
+    const response = await fetch("http://127.0.0.1:5000/applications/delete", {
+      method: "DELETE",
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${authStore.auth_token}`
+      },
+      body: JSON.stringify({ application_id: application.id })
+    });
+    if (response.ok) {
+      const data = await response.json();
+      toast.success(data.message);
+      
+      await studentStore.studentsApplications();
+      applicationsList.value = studentStore.applications || [];
+    } else {
+      const errorData = await response.json();
+      toast.error(errorData.message || "Failed to withdraw");
+    }
+  } catch (error) {
+    toast.error("An unexpected error occurred.");
+  } finally {
+    authStore.stopLoading();
+  }
 };
 </script>
 
@@ -38,7 +71,7 @@ const getInterviewHistory = (applicationId) => {
       
       <div class="modal-header bg-light border-bottom-0">
         <h5 class="modal-title fw-bold" id="applicationModalLabel">Review Application</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"@click="$event.target.blur()"></button>
       </div>
 
       <div class="modal-body p-4 p-md-5" v-if="selectedApplication">
@@ -137,9 +170,14 @@ const getInterviewHistory = (applicationId) => {
                 </span>
               </td>
               <td>
+                <div class="d-flex gap-2 m-0 flex-wrap">
                 <button class="btn btn-primary px-4 rounded-pill" data-bs-toggle="modal" data-bs-target="#applicationModal" @click="openApplicationInfo(application)">
                   Review
                 </button>
+                <button v-if="application.status=='Pending'" class="btn btn-outline-secondary px-4 rounded-pill"@click="WithdrawApplication(application)">
+                  Withdraw
+                </button>
+                </div>
               </td>
               </tr>
               <tr v-if="!applicationsList || applicationsList.length === 0">

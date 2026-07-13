@@ -111,7 +111,8 @@ class StudentAPI(Resource):
             "skills": student.skills,
             "experience": student.experience,
             "education": student.education,
-            "status": student.blacklisted
+            "status": student.blacklisted,
+            "cv_filename":student.cv_filename
             }
             return make_response(jsonify({"student": student_data}), 200)
 
@@ -371,7 +372,6 @@ class Drive(Resource):
         drive=Drives.query.filter_by(id=drive_id).first()
         if drive:
             db.session.delete(drive)
-            db.session.commit()
             cache.delete('/admin/drives')
             cache.delete(f'/drives/active/{drive.company_id}')
             cache.delete(f'/drives/upcoming/{drive.company_id}')
@@ -379,6 +379,7 @@ class Drive(Resource):
             cache.delete('/admin/pending/drives')
             cache.delete(f'/drive/{drive.id}')
             cache.delete('/counts')
+            db.session.commit()
             return{"message": "Drive deleted successfully"}, 200
         else:
             return{"message": "Drive not found"}, 404
@@ -721,7 +722,7 @@ class Counter(Resource):
             .join(Companies, Applications.company_id == Companies.id) \
                 .join(Students, Applications.student_id == Students.id) \
                     .filter(Companies.blacklisted == 'no',Students.blacklisted == 'no'
-    ).all()
+    ).count()
         return make_response(jsonify({
             "students": student_count,
             "companies": company_count,
@@ -900,12 +901,13 @@ class CompanyProfile(Resource):
         
         db.session.delete(company)
         db.session.delete(user)
-        db.session.commit()
         cache.delete('/admin/companies')
         cache.delete('/counts')
         cache.delete(f"/company/profile/{company_id}")
         cache.delete("/drives/active")
         cache.delete("/drives/upcoming")
+        db.session.commit()
+        
         return make_response(jsonify({"message": "Company profile deleted successfully"}), 200)
     
 def send_notification(status,app_id,feedback):
@@ -945,8 +947,6 @@ class ApplicationsAPI(Resource):
             if app.student.blacklisted=='yes':
                 continue
             if app.company.blacklisted=='yes':
-                continue
-            if app.drive.status_of_drive=='closed':
                 continue
             result.append({
             "id": app.id,
@@ -1052,6 +1052,32 @@ class ApplicationsAPI(Resource):
         except Exception as e:
             db.session.rollback()
             return {"message": "An error occurred while updating the application"}, 500
+        
+    @jwt_required()
+    def delete(self):
+        data = request.get_json()
+        app_id = data.get('application_id') 
+        if not app_id:
+            return {"message": "Application ID is required"}, 400
+        application = Applications.query.filter_by(id=app_id).first()
+        if not application:
+            return {"message": "No application found"}, 404
+        try:
+            db.session.delete(application)
+            cache.delete('/admin/applications')
+            cache.delete('/counts')
+            cache.delete(f'/applications/student/{application.student_id}')
+            cache.delete(f'/applications/drive/{application.drive_id}')
+            cache.delete(f'/applications/company/{application.company_id}')
+            cache.delete('/admin/applications')
+            cache.delete('/admin/drives')
+            db.session.commit()
+            
+            return {"message": "Application withdrawn successfully"}, 200
+        except Exception as e:
+            db.session.rollback()
+            return {"message": f"An error occurred: {str(e)}"}, 500
+        
         
 def applications_notification(drive_id,company_id):
     drive=Drives.query.filter_by(id=drive_id).first()

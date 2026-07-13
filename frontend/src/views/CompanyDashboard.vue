@@ -13,7 +13,6 @@ onMounted(async () => {
   if (!companyStore.companyDetails) {
     await companyStore.setCompanyDetails(authStore.auth_token); 
   }
-  console.log("Company Details Data:", companyStore.companyDetails);
   await companyStore.fetchNotifications()
 });
 
@@ -89,11 +88,11 @@ const formatDate = (dateString) => {
           <span class="navbar-toggler-icon"></span>
         </button>
  <div class="collapse navbar-collapse" id="navbarNav">
-  <div class="navbar-nav ms-auto d-flex align-items-end align-items-md-center pt-2 pt-md-0 px-3 px-md-0">
+  <div class="navbar-nav ms-auto d-flex flex-column flex-md-row align-items-start align-items-md-center gap-3 pt-3 pt-md-0 px-3 px-md-0 pb-3 pb-md-0">
     <button
   v-if="companyStore.companyDetails?.company?.id"
   to='/company-dashboard/notifications'
-  class="btn btn-outline-light position-relative me-md-2 mb-2 mb-md-0 px-3 py-2" data-bs-toggle="modal" data-bs-target="#notificationsModal"
+  class="btn btn-outline-light position-relative px-3 py-2" data-bs-toggle="modal" data-bs-target="#notificationsModal"
   active-class="bg-light text-dark fw-medium"
   @click="openNotifications()"
 ><i class="bi bi-bell"></i><span 
@@ -108,7 +107,7 @@ const formatDate = (dateString) => {
  <RouterLink
   v-if="companyStore.companyDetails?.company?.id"
   :to="`/company-dashboard/profile/${companyStore.companyDetails.company.id}`"
-  class="btn btn-outline-light me-md-2 mb-2 mb-md-0 px-4 py-2"
+  class="btn btn-outline-light  px-4 py-2"
   active-class="bg-light text-dark fw-medium"
 >
   Profile
@@ -139,7 +138,7 @@ const formatDate = (dateString) => {
           Notifications
           <span v-if="unreadCount > 0" class="badge bg-primary rounded-pill">{{ unreadCount }}</span>
         </h6>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close" @click="$event.target.blur()"></button>
       </div>
       <div class="modal-body p-0">
         <div v-if="notifications?.length === 0" class="p-5 text-center text-muted">

@@ -254,7 +254,6 @@ const confirmAndMarkRejected = async () => {
 
 const getInterviewHistory = (applicationId) => {
     if (!applicationsStore.scheduledInterviews) return [];
-    console.log(applicationsStore.scheduledInterviews)
     return applicationsStore.scheduledInterviews
         .filter(inv => inv.application_id === applicationId)
         .sort((a, b) => new Date(a.date) - new Date(b.date));
@@ -280,7 +279,7 @@ const dateError = computed(() => {
       
       <div class="modal-header bg-light border-bottom-0">
         <h5 class="modal-title fw-bold" id="applicationModalLabel">Review Application</h5>
-        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" @click="$event.target.blur()"></button>
       </div>
 
       <div class="modal-body p-4 p-md-5" v-if="selectedApplication">
@@ -501,7 +500,7 @@ const dateError = computed(() => {
         <div class="modal-content border-0 shadow">
             <div class="modal-header bg-light border-bottom-0">
                 <h5 class="modal-title fw-bold">Complete Interview</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"@click="$event.target.blur()"></button>
             </div>
             <div class="modal-body p-4">
                 <label class="form-label fw-bold small text-dark mb-2">Interview Feedback</label>
@@ -513,8 +512,8 @@ const dateError = computed(() => {
                 </textarea>
             </div>
             <div class="modal-footer border-top-0">
-                <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                <button type="button" class="btn btn-success px-4" @click="markAsCompleted">
+                <button type="button" class="btn btn-light" data-bs-dismiss="modal"@click="$event.target.blur()">Cancel</button>
+                <button type="button" class="btn btn-success px-4" data-bs-dismiss="modal" @click="markAsCompleted">
                     Submit & Complete
                 </button>
             </div>
@@ -527,7 +526,7 @@ const dateError = computed(() => {
         
         <div class="modal-header">
           <h5 class="modal-title" id="scheduleInterviewModalLabel">Schedule Interview</h5>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close" @click="$event.target.blur()"></button>
         </div>
         
         <div class="modal-body">
@@ -579,8 +578,8 @@ const dateError = computed(() => {
         </div>
         
         <div class="modal-footer">
-          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-          <button :class="{disabled:dateError}" type="submit" form="scheduleForm" class="btn btn-dark">Confirm Schedule</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal"@click="$event.target.blur()">Cancel</button>
+          <button :class="{disabled:dateError}" type="submit" form="scheduleForm" data-bs-dismiss="modal" class="btn btn-dark">Confirm Schedule</button>
         </div>
         
       </div>

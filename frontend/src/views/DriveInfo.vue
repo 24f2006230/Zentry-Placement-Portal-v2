@@ -20,7 +20,6 @@ const route=useRoute();
 const authStore=useAuthStore();
 
 onMounted (async () => {
-  console.log('DriveInfo component mounted with route params:', route.params);
   const driveId=route.params.id;
   
 try {
@@ -53,10 +52,10 @@ try {
 <template>
   <div class="container mt-4 mb-5">
     <h2 class="mb-3"> Drive Info :</h2>
-    <div class="card p-5 shadow-sm">
+    <div class="card p-3 p-md-5 shadow-sm">
       <div class="d-flex justify-content-between align-items-center mb-4">
   
-  <div class="d-flex align-items-center gap-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
     <h2 class="mb-0">{{ title }}</h2>
     <span class="badge rounded-pill px-4 py-2 text-capitalize"
           :class="{'bg-success': status_of_drive === 'active', 'bg-primary': status_of_drive === 'upcoming', 'bg-secondary': status_of_drive === 'closed'}">
