@@ -38,3 +38,8 @@ dump.rdb
 *.env
 static/
 celerybeat-schedule.*
+celerybeat-schedule
+celerybeat-schedule.db
+celerybeat-schedule-shm
+celerybeat-schedule-wal
+celerybeat.pid

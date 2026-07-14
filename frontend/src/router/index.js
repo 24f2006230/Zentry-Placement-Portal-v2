@@ -174,6 +174,11 @@ const router = createRouter({
           name: 'driveinfo',
           props: true,
           component: () => import('../views/DriveInfo.vue')
+          },
+          {
+          path: '/company-profile/:id',
+          name: 'company-profile-student',
+          component: () => import('../views/CompanyProfile.vue')
           }
           ]
         }]

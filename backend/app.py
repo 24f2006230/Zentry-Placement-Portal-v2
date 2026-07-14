@@ -37,7 +37,7 @@ def celery_init_app(app):
             'schedule': crontab(hour=2, minute=0), 
         },
     'close_drives_with_deadlines_crossed': {
-            'task': 'closeDrives',
+            'task': 'tasks.closeDrives',
             'schedule': crontab(hour=0, minute=0), 
         },
 }
@@ -95,7 +95,8 @@ api.add_resource(Counter,'/counts')
 api.add_resource(Search,'/search')
 api.add_resource(StudentProfile,'/student/profile/<int:student_id>','/student/profile/update/<int:student_id>')
 api.add_resource(CompanyProfile,'/company/profile/<int:company_id>' ,'/company/profile/update/<int:company_id>','/company/profile')
-api.add_resource(ApplicationsAPI ,'/applications/delete','/applications/<int:app_id>/status','/applications/apply','/applications/student/<int:student_id>','/applications/company/<int:company_id>','/applications/<int:application_id>','/applications/drive/<int:drive_id>')
+api.add_resource(ApplicationsAPI ,'/applications/delete','/applications/<int:app_id>/status','/applications/apply','/applications/student/<int:student_id>',
+                 '/applications/company/<int:company_id>','/applications/<int:application_id>','/applications/drive/<int:drive_id>')
 api.add_resource(ReminderAPI,'/reminders/set','/reminders/<int:student_id>')
 api.add_resource(Interviews,'/interview/schedule','/interview/scheduled','/interview/complete')
 api.add_resource(Notifications,'/notifications/student/<int:studentId>','/notifications/company/<int:companyId>','/notifications/read','/notifications/delete')

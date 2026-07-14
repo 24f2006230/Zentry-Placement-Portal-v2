@@ -11,7 +11,7 @@ defineProps({
 
 
 <template>
-<div class="container mt-4 mb-5">
+<div class="mt-4 mb-5">
   <h3 class="mb-3">Companies waiting for approval</h3>
   
   <div class="card border-dark shadow-sm overflow-hidden">

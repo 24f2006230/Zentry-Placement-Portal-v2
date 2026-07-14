@@ -64,7 +64,7 @@ class Validation(Resource):
                 if current_company_id:
                     company_email_query = company_email_query.filter(Companies.id != current_company_id)
                 if company_email_query.first() or student_email_query.first():
-                    message["emailError"] = "Email already exists"
+                    message["cemailError"] = "Email already exists"
                 
         if contact:
             if not re.match(r'^\d{10}$', contact):
@@ -374,6 +374,8 @@ class Drive(Resource):
             cache.delete(f'/drives/closed/{drive_obj.company_id}')
             cache.delete(f'/drive/{drive_obj.id}')
             cache.delete('/admin/pending/drives')
+            cache.delete('/drives/active')
+            cache.delete('/drives/pending')
             return {"message": "Drive updated successfully"}, 200
 
         except Exception as e:
@@ -393,6 +395,8 @@ class Drive(Resource):
             cache.delete('/admin/pending/drives')
             cache.delete(f'/drive/{drive.id}')
             cache.delete('/counts')
+            cache.delete('/drives/active')
+            cache.delete('/drives/pending')
             return{"message": "Drive deleted successfully"}, 200
         else:
             return{"message": "Drive not found"}, 404
@@ -1017,6 +1021,7 @@ class ApplicationsAPI(Resource):
             cache.delete(f'/applications/company/{drive.company_id}')
             cache.delete('/admin/applications')
             cache.delete('/admin/drives')
+            cache.delete(f'/drive/{drive_id}')
             applications_notification(new_application.drive_id,new_application.company_id)
             return {"message": "Application submitted successfully"}, 201
         except Exception as e:

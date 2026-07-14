@@ -144,7 +144,7 @@ async function registerCompany() {
     alert('Password must be at least 6 characters long and contain at least one letter, one number, and one special character.');
     return;
   }
-  if (username.value === '' || companyName.value === '' || hrname.value === '' || contact.value === '' || website.value === '' || industry.value === '' || password.value === ''|| cemail.value) {
+  if (username.value === '' || companyName.value === '' || hrname.value === '' || contact.value === '' || website.value === '' || industry.value === '' || password.value === '' || cemail.value==='') {
     alert('Please fill in all fields.');
     return;
   }
@@ -236,7 +236,7 @@ async function registerCompany() {
             <div v-if="emailError" class="text-danger mt-1">{{ emailError }}</div>
         </div>
         <div class="form-group mb-3">
-        <label for="cvUpload" class="form-label text-muted small fw-medium mb-1">Upload CV (PDF, DOCX)</label>
+        <label for="cvUpload" class="form-label small mb-1">Upload CV (PDF, DOCX)</label>
             <input type="file" id="cvUpload" class="form-control" @change="handleFileChange" accept=".pdf,.doc,.docx">
         </div>
         <div class="form-group mb-3">
@@ -284,7 +284,7 @@ async function registerCompany() {
         <div class="form-group mb-3">
             <label for="cemail" class="mb-1">Contact Email:</label>
             <input type="email" class="form-control" @input="Validation()" v-model="cemail" required>
-            <div v-if="emailError" class="text-danger mt-1">{{ emailError }}</div>
+            <div v-if="cemailError" class="text-danger mt-1">{{ cemailError }}</div>
         </div>
         <div class="form-group mb-3">
             <label for="website" class="mb-1">Website:</label>
