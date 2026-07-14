@@ -1,0 +1,386 @@
+openapi: 3.0.0
+info:
+  title: Zentry Placement Portal API
+  description: API endpoints for the Zentry campus placement portal, managing admins, companies, students, drives, and applications.
+  version: 1.0.0
+servers:
+  - url: http://localhost:5000
+    description: Local development server
+
+tags:
+  - name: Authentication
+  - name: Admin
+  - name: Company
+  - name: Student
+  - name: Drive
+  - name: Position
+  - name: Application
+  - name: Reminder
+  - name: Interview
+  - name: Notification
+  - name: Export/Download
+
+paths:
+  # ----------------------------------------
+  # Authentication Routes
+  # ----------------------------------------
+  /validate:
+    post:
+      tags: [Authentication]
+      summary: Form Validation
+  /company/register:
+    post:
+      tags: [Authentication]
+      summary: Company Registration
+  /student/register:
+    post:
+      tags: [Authentication]
+      summary: Student Registration
+  /login:
+    post:
+      tags: [Authentication]
+      summary: User Login
+
+  # ----------------------------------------
+  # Admin Routes
+  # ----------------------------------------
+  /admin/{obj}:
+    get:
+      tags: [Admin]
+      summary: Fetch a list of Companies, Students, Drives, or Applications
+      parameters:
+        - in: path
+          name: obj
+          required: true
+          schema:
+            type: string
+  /counts:
+    get:
+      tags: [Admin]
+      summary: Fetch a count of companies, students, drives and applications
+  /admin/pending/{obj}:
+    get:
+      tags: [Admin]
+      summary: Fetch companies and drives with pending approval status
+      parameters:
+        - in: path
+          name: obj
+          required: true
+          schema:
+            type: string
+  /admin/action:
+    post:
+      tags: [Admin]
+      summary: Update approval status for a company or a drive
+  /user/blacklist:
+    post:
+      tags: [Admin]
+      summary: Blacklist student or company profile
+
+  # ----------------------------------------
+  # Company Routes
+  # ----------------------------------------
+  /company/details:
+    get:
+      tags: [Company]
+      summary: Fetch a company's details
+  /company/profile/{company_id}:
+    get:
+      tags: [Company]
+      summary: Fetch a company's entire profile
+      parameters:
+        - in: path
+          name: company_id
+          required: true
+          schema:
+            type: integer
+    put:
+      tags: [Company]
+      summary: Update a company's profile
+      parameters:
+        - in: path
+          name: company_id
+          required: true
+          schema:
+            type: integer
+  /company/drive/active:
+    post:
+      tags: [Company]
+      summary: Set a Drive as Active
+  /company/profile:
+    delete:
+      tags: [Company]
+      summary: Delete a company's profile
+
+  # ----------------------------------------
+  # Student Routes
+  # ----------------------------------------
+  /student/details:
+    get:
+      tags: [Student]
+      summary: Fetch a student's detail
+  /student/profile/{student_id}:
+    get:
+      tags: [Student]
+      summary: Fetch a student's entire profile
+      parameters:
+        - in: path
+          name: student_id
+          required: true
+          schema:
+            type: integer
+    put:
+      tags: [Student]
+      summary: Update a student's profile
+      parameters:
+        - in: path
+          name: student_id
+          required: true
+          schema:
+            type: integer
+    delete:
+      tags: [Student]
+      summary: Delete a student's profile
+      parameters:
+        - in: path
+          name: student_id
+          required: true
+          schema:
+            type: integer
+  /search:
+    get:
+      tags: [Admin, Student]
+      summary: Search a student, drive, or company
+
+  # ----------------------------------------
+  # Drive Routes
+  # ----------------------------------------
+  /drive/{drive_id}:
+    get:
+      tags: [Drive]
+      summary: Fetch a drive's details by id
+      parameters:
+        - in: path
+          name: drive_id
+          required: true
+          schema:
+            type: integer
+  /drives/{status}:
+    get:
+      tags: [Drive]
+      summary: Fetch drives by status
+      parameters:
+        - in: path
+          name: status
+          required: true
+          schema:
+            type: string
+  /drives/{status}/{company_id}:
+    get:
+      tags: [Drive]
+      summary: Fetch drives by status for a company
+      parameters:
+        - in: path
+          name: status
+          required: true
+          schema:
+            type: string
+        - in: path
+          name: company_id
+          required: true
+          schema:
+            type: integer
+  /drive/create-drive:
+    post:
+      tags: [Drive]
+      summary: Create a Drive
+  /drive/{drive_id}/update:
+    put:
+      tags: [Drive]
+      summary: Edit details of a Drive
+      parameters:
+        - in: path
+          name: drive_id
+          required: true
+          schema:
+            type: integer
+  /drive/{drive_id}/delete:
+    delete:
+      tags: [Drive]
+      summary: Delete a Drive
+      parameters:
+        - in: path
+          name: drive_id
+          required: true
+          schema:
+            type: integer
+
+  # ----------------------------------------
+  # Position Routes
+  # ----------------------------------------
+  /positions:
+    get:
+      tags: [Position]
+      summary: Fetch Job Positions
+
+  # ----------------------------------------
+  # Application Routes
+  # ----------------------------------------
+  /applications/{application_id}:
+    get:
+      tags: [Application]
+      summary: Fetch an application by id
+      parameters:
+        - in: path
+          name: application_id
+          required: true
+          schema:
+            type: integer
+  /applications/drive/{drive_id}:
+    get:
+      tags: [Application]
+      summary: Fetch applications by drive id
+      parameters:
+        - in: path
+          name: drive_id
+          required: true
+          schema:
+            type: integer
+  /applications/company/{company_id}:
+    get:
+      tags: [Application]
+      summary: Fetch all applications for a company
+      parameters:
+        - in: path
+          name: company_id
+          required: true
+          schema:
+            type: integer
+  /applications/student/{student_id}:
+    get:
+      tags: [Application]
+      summary: Fetch a student's application by their id
+      parameters:
+        - in: path
+          name: student_id
+          required: true
+          schema:
+            type: integer
+  /applications/apply:
+    post:
+      tags: [Application]
+      summary: Apply for a drive
+  /applications/{application_id}/status:
+    put:
+      tags: [Application]
+      summary: Update application status
+      parameters:
+        - in: path
+          name: application_id
+          required: true
+          schema:
+            type: integer
+  /applications/delete:
+    delete:
+      tags: [Application]
+      summary: Withdraw an application
+
+  # ----------------------------------------
+  # Reminder Routes
+  # ----------------------------------------
+  /reminders/{student_id}:
+    get:
+      tags: [Reminder]
+      summary: Fetch reminders for a student
+      parameters:
+        - in: path
+          name: student_id
+          required: true
+          schema:
+            type: integer
+  /reminders/set:
+    get:
+      tags: [Reminder]
+      summary: Set a reminder
+
+  # ----------------------------------------
+  # Interview Routes
+  # ----------------------------------------
+  /interview/scheduled:
+    get:
+      tags: [Interview]
+      summary: Fetch scheduled interviews
+  /interview/schedule:
+    post:
+      tags: [Interview]
+      summary: Schedule an interview
+  /interview/complete:
+    put:
+      tags: [Interview]
+      summary: Mark an interview as completed
+
+  # ----------------------------------------
+  # Notification Routes
+  # ----------------------------------------
+  /notifications/student/{studentId}:
+    get:
+      tags: [Notification]
+      summary: Fetch a student's notifications
+      parameters:
+        - in: path
+          name: studentId
+          required: true
+          schema:
+            type: integer
+  /notifications/company/{companyId}:
+    get:
+      tags: [Notification]
+      summary: Fetch a company's notifications
+      parameters:
+        - in: path
+          name: companyId
+          required: true
+          schema:
+            type: integer
+  /notifications/read:
+    put:
+      tags: [Notification]
+      summary: Mark a notification as read
+  /notifications/delete:
+    delete:
+      tags: [Notification]
+      summary: Delete notifications
+
+  # ----------------------------------------
+  # CSV Export/Download Routes
+  # ----------------------------------------
+  /export/csv/student/{user_id}:
+    post:
+      tags: [Export/Download]
+      summary: Export CSV report for a student
+      parameters:
+        - in: path
+          name: user_id
+          required: true
+          schema:
+            type: integer
+  /export/csv/drive/{drive_id}:
+    post:
+      tags: [Export/Download]
+      summary: Export CSV report for a drive
+      parameters:
+        - in: path
+          name: drive_id
+          required: true
+          schema:
+            type: integer
+  /download/{filename}:
+    get:
+      tags: [Export/Download]
+      summary: Download a CSV report
+      parameters:
+        - in: path
+          name: filename
+          required: true
+          schema:
+            type: string
